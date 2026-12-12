@@ -20,7 +20,7 @@ from flask import (
 
 load_dotenv()
 
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.2.0"
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 DATABASE = os.path.join(BASE_DIR, "blog.db")
 DEFAULT_CATEGORIES = ["News", "Technology", "Education", "Science", "Lifestyle"]

@@ -2,6 +2,11 @@
 
 All notable changes to **NATUREIVOY BLOG** are documented in this file.
 
+## [1.2.0] - 2026-12-13
+
+### Added
+- High-craft UI transitions in `templates/base.html`, `templates/index.html`, `static/css/style.css`, and `static/js/main.js` (3D tilt, number pop-in, text state swaps, confetti burst, gooey plus reveal, icon swap, success check, avatar group hover, card stack hover, error state shake, input clear with dissolve, skeleton loader and reveal, text reveal, shimmer text, organic shimmer, dropdown menu morph, toast open/close, like button, learn more hover, and checkbox check).
+
 ## [1.1.0] - 2026-12-12
 
 ### Added

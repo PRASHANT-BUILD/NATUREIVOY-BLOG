@@ -25,13 +25,25 @@
             <small>BLOG</small>
         </a>
 
-        <button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation" aria-expanded="false">
-            ☰
+        <button class="menu-toggle icon-swap-btn" id="menuToggle" aria-label="Toggle navigation" aria-expanded="false">
+            <span class="icon-primary">☰</span>
+            <span class="icon-secondary" aria-hidden="true">✕</span>
         </button>
 
         <nav class="main-nav" id="mainNav">
             <a href="{{ url_for('index') }}">Home</a>
-            {% for item in categories[:4] %}
+            <div class="nav-dropdown" id="categoryDropdown">
+                <button type="button" class="nav-dropdown-trigger" id="categoryDropdownBtn" aria-expanded="false" aria-controls="categoryDropdownMenu">
+                    <span>Categories</span>
+                    <span class="dropdown-chevron" aria-hidden="true">▾</span>
+                </button>
+                <div class="nav-dropdown-menu" id="categoryDropdownMenu" role="menu">
+                    {% for item in categories %}
+                    <a href="{{ url_for('category_page', category_slug=item.slug) }}" role="menuitem">{{ item.category }}</a>
+                    {% endfor %}
+                </div>
+            </div>
+            {% for item in categories[:3] %}
             <a href="{{ url_for('category_page', category_slug=item.slug) }}">{{ item.category }}</a>
             {% endfor %}
             <a href="{{ url_for('about') }}">About</a>
@@ -44,13 +56,29 @@
     </div>
 </header>
 
+<svg class="goo-svg-filter" aria-hidden="true">
+    <defs>
+        <filter id="gooeyPlusFilter">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="blur" />
+            <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7" result="goo" />
+            <feComposite in="SourceGraphic" in2="goo" operator="atop" />
+        </filter>
+    </defs>
+</svg>
+
 <main>
 
     {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
-            <div class="flash-container">
+            <div class="flash-container toast-stack" id="toastStack">
                 {% for category, message in messages %}
-                    <div class="flash {{ category }}">{{ message }}</div>
+                    <div class="flash toast-item {{ category }}" data-toast>
+                        {% if category == 'success' %}
+                        <span class="success-check" aria-hidden="true">✓</span>
+                        {% endif %}
+                        <span class="toast-message">{{ message }}</span>
+                        <button type="button" class="toast-close" aria-label="Close notification">×</button>
+                    </div>
                 {% endfor %}
             </div>
         {% endif %}

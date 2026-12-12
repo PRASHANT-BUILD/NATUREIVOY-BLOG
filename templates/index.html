@@ -7,25 +7,35 @@
 <section class="hero">
     <div class="hero-inner">
         <p class="eyebrow">WELCOME TO NATUREIVOY BLOG</p>
-        <h1>Explore ideas.<br>Discover something new.</h1>
+        <h1 class="text-reveal" data-text-reveal>
+            <span class="text-reveal-line"><span>Explore ideas.</span></span>
+            <span class="text-reveal-line"><span>Discover something new.</span></span>
+        </h1>
         <p class="hero-description">
-            A place for knowledge, technology, creativity,
+            A place for <span class="shimmer-text">knowledge, technology, creativity</span>,
             inspiration and everything in between.
         </p>
 
-        <a href="#latest" class="btn btn-dark">Explore Articles ↗</a>
+        <a href="#latest" class="btn btn-dark text-swap-btn" data-hover-label="Browse Feed ↗">
+            <span class="text-swap-inner">
+                <span>Explore Articles ↗</span>
+                <span aria-hidden="true">Browse Feed ↗</span>
+            </span>
+        </a>
     </div>
 </section>
 
 <section class="search-section">
-    <form action="{{ url_for('index') }}" method="GET" class="search-form">
+    <form action="{{ url_for('index') }}" method="GET" class="search-form" id="searchForm">
         <input
             type="search"
+            id="searchInput"
             name="q"
             value="{{ search }}"
             placeholder="Search articles, ideas and topics..."
             aria-label="Search articles"
         >
+        <button type="button" class="input-clear-btn {% if search %}is-visible{% endif %}" id="searchClearBtn" aria-label="Clear search">×</button>
         <button type="submit">Search</button>
     </form>
 </section>
@@ -40,9 +50,9 @@
         </div>
     </div>
 
-    <article class="featured-card">
+    <article class="featured-card tilt-card" data-tilt>
         {% if featured.image_url %}
-        <a href="{{ url_for('post_detail', slug=featured.slug) }}">
+        <a href="{{ url_for('post_detail', slug=featured.slug) }}" class="media-reveal-wrap is-loading">
             <img src="{{ featured.image_url }}" alt="{{ featured.title }}" class="featured-image" loading="lazy">
         </a>
         {% endif %}
@@ -58,7 +68,16 @@
 
             <p>{{ featured.excerpt }}</p>
 
-            <a href="{{ url_for('post_detail', slug=featured.slug) }}" class="read-link">Read Full Article ↗</a>
+            <div class="card-action-row">
+                <a href="{{ url_for('post_detail', slug=featured.slug) }}" class="read-link learn-more-link">
+                    <span>Read Full Article</span>
+                    <span class="learn-more-arrow" aria-hidden="true">↗</span>
+                </a>
+                <button type="button" class="like-btn" data-like-btn aria-pressed="false" aria-label="Like featured article">
+                    <span class="like-icon" aria-hidden="true">♡</span>
+                    <span class="like-count number-pop" data-like-count>1</span>
+                </button>
+            </div>
         </div>
     </article>
 </section>
@@ -81,7 +100,7 @@
             </h2>
         </div>
 
-        <span class="post-count">{{ posts|length }} Articles</span>
+        <span class="post-count number-pop" data-count-target="{{ posts|length }}">{{ posts|length }} Articles</span>
     </div>
 
     <div class="category-list">
@@ -98,19 +117,23 @@
 
     {% if posts %}
 
-    <div class="post-grid">
+    <div class="post-grid" id="postGrid">
 
         {% for post in posts %}
 
-        <article class="post-card">
+        <article class="post-card tilt-card skeleton-reveal" data-tilt>
 
-            <a href="{{ url_for('post_detail', slug=post.slug) }}" class="post-image-link">
+            <a href="{{ url_for('post_detail', slug=post.slug) }}" class="post-image-link media-reveal-wrap is-loading">
 
                 {% if post.image_url %}
                 <img src="{{ post.image_url }}" alt="{{ post.title }}" class="post-image" loading="lazy">
                 {% else %}
-                <div class="image-placeholder">NATUREIVOY</div>
+                <div class="image-placeholder organic-shimmer">NATUREIVOY</div>
                 {% endif %}
+
+                <span class="gooey-plus" aria-hidden="true">
+                    <span class="gooey-plus-core">+</span>
+                </span>
 
             </a>
 
@@ -126,7 +149,16 @@
 
                 <p>{{ post.excerpt }}</p>
 
-                <a href="{{ url_for('post_detail', slug=post.slug) }}" class="read-link">Read Article ↗</a>
+                <div class="card-action-row">
+                    <a href="{{ url_for('post_detail', slug=post.slug) }}" class="read-link learn-more-link">
+                        <span>Read Article</span>
+                        <span class="learn-more-arrow" aria-hidden="true">↗</span>
+                    </a>
+                    <button type="button" class="like-btn" data-like-btn aria-pressed="false" aria-label="Like {{ post.title }}">
+                        <span class="like-icon" aria-hidden="true">♡</span>
+                        <span class="like-count number-pop" data-like-count>0</span>
+                    </button>
+                </div>
 
             </div>
 
@@ -146,6 +178,20 @@
 
     {% endif %}
 
+    <div class="card-stack-showcase" aria-label="Featured reading stack">
+        <div class="card-stack">
+            <div class="stack-layer"></div>
+            <div class="stack-layer"></div>
+            <div class="stack-layer stack-top">
+                <span class="category-label">CURATED SERIES</span>
+                <h4>Weekend Reading Stack</h4>
+                <p>Hover to fan out highlights across categories.</p>
+            </div>
+        </div>
+    </div>
+
 </section>
+
+<canvas class="confetti-canvas" id="confettiCanvas" aria-hidden="true"></canvas>
 
 {% endblock %}
