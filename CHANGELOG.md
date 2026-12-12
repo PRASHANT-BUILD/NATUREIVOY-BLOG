@@ -2,6 +2,12 @@
 
 All notable changes to **NATUREIVOY BLOG** are documented in this file.
 
+## [1.4.0] - 2026-12-13
+
+### Added
+- XML sitemap (`/sitemap.xml`), `robots.txt` (`/robots.txt`), and RSS 2.0 feed (`/feed.xml`) routes in `app.py` and autodiscovery link in `templates/base.html`.
+- Pagination (`?page=`) on the homepage (`templates/index.html`) and category pages (`templates/category.html`) with editorial pagination controls in `static/css/style.css`.
+
 ## [1.3.0] - 2026-12-13
 
 ### Added

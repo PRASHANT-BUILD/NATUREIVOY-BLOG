@@ -1,15 +1,18 @@
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from email.utils import format_datetime
 from functools import wraps
 import math
 import os
 import re
 import secrets
 import sqlite3
+from xml.sax.saxutils import escape
 
 from dotenv import load_dotenv
 from flask import (
     Flask,
+    Response,
     abort,
     flash,
     redirect,
@@ -21,12 +24,13 @@ from flask import (
 
 load_dotenv()
 
-APP_VERSION = "1.3.0"
+APP_VERSION = "1.4.0"
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 DATABASE = os.path.join(BASE_DIR, "blog.db")
 DEFAULT_CATEGORIES = ["News", "Technology", "Education", "Science", "Lifestyle"]
 OTHERS_CATEGORY_NAME = "Others"
 OTHERS_CATEGORY_SLUG = "others"
+POSTS_PER_PAGE = 9
 
 app = Flask(__name__)
 
@@ -73,6 +77,15 @@ def slugify(text):
 def reading_time_minutes(text):
     words = len((text or "").split())
     return max(1, math.ceil(words / 200))
+
+
+def paginate_items(items, page, per_page=POSTS_PER_PAGE):
+    total_items = len(items)
+    total_pages = max(1, math.ceil(total_items / per_page))
+    current_page = min(max(1, page), total_pages)
+    start = (current_page - 1) * per_page
+    end = start + per_page
+    return items[start:end], current_page, total_pages, total_items
 
 
 def get_other_posts(db):
@@ -302,6 +315,7 @@ def global_data():
 def index():
     search = request.args.get("q", "").strip()
     category = request.args.get("category", "").strip()
+    page = request.args.get("page", 1, type=int)
 
     query = "SELECT * FROM posts WHERE 1=1"
     params = []
@@ -318,7 +332,7 @@ def index():
     query += " ORDER BY featured DESC, created_at DESC"
 
     with get_db() as db:
-        posts = db.execute(query, params).fetchall()
+        all_posts = db.execute(query, params).fetchall()
         featured = db.execute(
             """
             SELECT * FROM posts
@@ -328,12 +342,17 @@ def index():
             """
         ).fetchone()
 
+    posts, current_page, total_pages, total_posts = paginate_items(all_posts, page)
+
     return render_template(
         "index.html",
         posts=posts,
         featured=featured,
         search=search,
         selected_category=category,
+        page=current_page,
+        total_pages=total_pages,
+        total_posts=total_posts,
     )
 
 
@@ -342,6 +361,8 @@ def category_page(category_slug):
     clean_slug = slugify(category_slug)
     if not clean_slug:
         abort(404)
+
+    page = request.args.get("page", 1, type=int)
 
     with get_db() as db:
         all_categories = get_all_categories(db)
@@ -356,9 +377,9 @@ def category_page(category_slug):
             abort(404)
 
         if clean_slug == OTHERS_CATEGORY_SLUG:
-            posts = get_other_posts(db)
+            all_posts = get_other_posts(db)
         else:
-            posts = db.execute(
+            all_posts = db.execute(
                 """
                 SELECT * FROM posts
                 WHERE LOWER(category) = LOWER(?)
@@ -367,11 +388,16 @@ def category_page(category_slug):
                 (matched_category,),
             ).fetchall()
 
+    posts, current_page, total_pages, total_posts = paginate_items(all_posts, page)
+
     return render_template(
         "category.html",
         category_name=matched_category,
         category_slug=clean_slug,
         posts=posts,
+        page=current_page,
+        total_pages=total_pages,
+        total_posts=total_posts,
     )
 
 
@@ -395,6 +421,137 @@ def post_detail(slug):
         ).fetchall()
 
     return render_template("post.html", post=post, related=related)
+
+
+@app.route("/robots.txt")
+def robots_txt():
+    lines = [
+        "User-agent: *",
+        "Allow: /",
+        "Disallow: /admin",
+        "Disallow: /login",
+        f"Sitemap: {url_for('sitemap_xml', _external=True)}",
+    ]
+    return Response("\n".join(lines) + "\n", mimetype="text/plain")
+
+
+@app.route("/sitemap.xml")
+def sitemap_xml():
+    static_endpoints = [
+        "index",
+        "about",
+        "contact",
+        "privacy_policy",
+        "cookie_policy",
+        "terms",
+        "disclaimer",
+        "copyright_policy",
+        "content_removal",
+    ]
+    urls = []
+
+    for endpoint in static_endpoints:
+        urls.append(
+            {
+                "loc": url_for(endpoint, _external=True),
+                "lastmod": None,
+                "priority": "1.0" if endpoint == "index" else "0.6",
+            }
+        )
+
+    with get_db() as db:
+        categories = get_all_categories(db)
+        posts = db.execute(
+            "SELECT slug, created_at FROM posts ORDER BY created_at DESC"
+        ).fetchall()
+
+    for item in categories:
+        urls.append(
+            {
+                "loc": url_for(
+                    "category_page", category_slug=item["slug"], _external=True
+                ),
+                "lastmod": None,
+                "priority": "0.7",
+            }
+        )
+
+    for post in posts:
+        urls.append(
+            {
+                "loc": url_for("post_detail", slug=post["slug"], _external=True),
+                "lastmod": (post["created_at"] or "")[:10] or None,
+                "priority": "0.8",
+            }
+        )
+
+    xml_items = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ]
+    for entry in urls:
+        xml_items.append("  <url>")
+        xml_items.append(f"    <loc>{escape(entry['loc'])}</loc>")
+        if entry["lastmod"]:
+            xml_items.append(f"    <lastmod>{escape(entry['lastmod'])}</lastmod>")
+        xml_items.append(f"    <priority>{entry['priority']}</priority>")
+        xml_items.append("  </url>")
+    xml_items.append("</urlset>")
+
+    return Response("\n".join(xml_items), mimetype="application/xml")
+
+
+@app.route("/feed.xml")
+def rss_feed():
+    with get_db() as db:
+        posts = db.execute(
+            """
+            SELECT title, slug, excerpt, category, author, created_at
+            FROM posts
+            ORDER BY created_at DESC
+            LIMIT 20
+            """
+        ).fetchall()
+
+    items_xml = []
+    for post in posts:
+        link = url_for("post_detail", slug=post["slug"], _external=True)
+        try:
+            dt = datetime.fromisoformat(post["created_at"])
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+        except ValueError:
+            dt = datetime.now(timezone.utc)
+
+        pub_date = format_datetime(dt)
+        items_xml.extend(
+            [
+                "    <item>",
+                f"      <title>{escape(post['title'])}</title>",
+                f"      <link>{escape(link)}</link>",
+                f"      <guid isPermaLink=\"true\">{escape(link)}</guid>",
+                f"      <category>{escape(post['category'])}</category>",
+                f"      <description>{escape(post['excerpt'])}</description>",
+                f"      <pubDate>{escape(pub_date)}</pubDate>",
+                "    </item>",
+            ]
+        )
+
+    feed_xml = "\n".join(
+        [
+            '<?xml version="1.0" encoding="UTF-8"?>',
+            '<rss version="2.0">',
+            "  <channel>",
+            "    <title>NATUREIVOY BLOG</title>",
+            f"    <link>{escape(url_for('index', _external=True))}</link>",
+            "    <description>Ideas, knowledge, technology, and inspiration.</description>",
+            "    <language>en</language>",
+            *items_xml,
+            "  </channel>",
+            "</rss>",
+        ]
+    )
+    return Response(feed_xml, mimetype="application/rss+xml")
 
 
 @app.route("/about")

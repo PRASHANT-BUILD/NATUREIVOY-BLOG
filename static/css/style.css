@@ -497,6 +497,22 @@ button {
     margin-bottom: 20px;
 }
 
+.pagination {
+    margin-top: 48px;
+    padding-top: 28px;
+    border-top: 1px solid var(--light-gray);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+}
+
+.pagination-info {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--gray);
+}
+
 .category-label {
     display: inline-block;
     color: var(--accent);

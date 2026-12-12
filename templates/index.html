@@ -40,7 +40,7 @@
     </form>
 </section>
 
-{% if featured and not search and not selected_category %}
+{% if featured and not search and not selected_category and page == 1 %}
 
 <section class="featured-section container">
     <div class="section-heading">
@@ -100,7 +100,7 @@
             </h2>
         </div>
 
-        <span class="post-count number-pop" data-count-target="{{ posts|length }}">{{ posts|length }} Articles</span>
+        <span class="post-count number-pop" data-count-target="{{ total_posts }}">{{ total_posts }} Articles</span>
     </div>
 
     <div class="category-list">
@@ -167,6 +167,18 @@
         {% endfor %}
 
     </div>
+
+    {% if total_pages > 1 %}
+    <nav class="pagination" aria-label="Article pages">
+        {% if page > 1 %}
+        <a href="{{ url_for('index', page=page-1, q=search or None, category=selected_category or None) }}#latest" class="btn btn-outline">← Previous</a>
+        {% endif %}
+        <span class="pagination-info">Page {{ page }} of {{ total_pages }}</span>
+        {% if page < total_pages %}
+        <a href="{{ url_for('index', page=page+1, q=search or None, category=selected_category or None) }}#latest" class="btn btn-dark">Next →</a>
+        {% endif %}
+    </nav>
+    {% endif %}
 
     {% else %}
 

@@ -28,7 +28,7 @@
             <h2>{{ category_name }} Articles</h2>
         </div>
 
-        <span class="post-count">{{ posts|length }} Articles</span>
+        <span class="post-count">{{ total_posts }} Articles</span>
     </div>
 
     <div class="category-list">
@@ -79,6 +79,18 @@
         {% endfor %}
 
     </div>
+
+    {% if total_pages > 1 %}
+    <nav class="pagination" aria-label="{{ category_name }} pages">
+        {% if page > 1 %}
+        <a href="{{ url_for('category_page', category_slug=category_slug, page=page-1) }}" class="btn btn-outline">← Previous</a>
+        {% endif %}
+        <span class="pagination-info">Page {{ page }} of {{ total_pages }}</span>
+        {% if page < total_pages %}
+        <a href="{{ url_for('category_page', category_slug=category_slug, page=page+1) }}" class="btn btn-dark">Next →</a>
+        {% endif %}
+    </nav>
+    {% endif %}
 
     {% else %}
 

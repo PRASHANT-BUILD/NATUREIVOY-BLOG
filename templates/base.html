@@ -8,6 +8,7 @@
 
     <meta name="description" content="{% block description %}NATUREIVOY BLOG - Explore news, technology, education, science, lifestyle, and more.{% endblock %}">
     <meta name="theme-color" content="#ffffff">
+    <link rel="alternate" type="application/rss+xml" title="NATUREIVOY BLOG RSS Feed" href="{{ url_for('rss_feed') }}">
 
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <script src="{{ url_for('static', filename='js/main.js') }}" defer></script>
@@ -100,6 +101,7 @@
                 <a href="{{ url_for('index') }}">Home</a>
                 <a href="{{ url_for('about') }}">About</a>
                 <a href="{{ url_for('contact') }}">Contact</a>
+                <a href="{{ url_for('rss_feed') }}">RSS Feed</a>
             </div>
 
             <div class="footer-column">
