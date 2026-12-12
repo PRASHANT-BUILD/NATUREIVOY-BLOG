@@ -1,0 +1,378 @@
+import os
+import re
+import sqlite3
+import secrets
+from functools import wraps
+from datetime import datetime, timezone
+from contextlib import contextmanager
+
+from dotenv import load_dotenv
+from flask import (
+    Flask, render_template, request, redirect,
+    url_for, session, flash, abort
+)
+
+load_dotenv()
+
+BASE_DIR = os.path.abspath(os.path.dirname(__file__))
+DATABASE = os.path.join(BASE_DIR, "blog.db")
+
+app = Flask(__name__)
+
+secret_key = os.getenv("SECRET_KEY")
+admin_username_env = os.getenv("ADMIN_USERNAME")
+admin_password_env = os.getenv("ADMIN_PASSWORD")
+
+if not secret_key:
+    raise RuntimeError("Set SECRET_KEY in your .env file.")
+
+if not admin_username_env or not admin_password_env:
+    raise RuntimeError("Set ADMIN_USERNAME and ADMIN_PASSWORD in .env.")
+
+ADMIN_USERNAME: str = admin_username_env
+ADMIN_PASSWORD: str = admin_password_env
+
+app.config["SECRET_KEY"] = secret_key
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+
+@contextmanager
+def get_db():
+    conn = sqlite3.connect(DATABASE)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def init_db():
+    with get_db() as db:
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS posts (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                slug TEXT UNIQUE NOT NULL,
+                excerpt TEXT NOT NULL,
+                content TEXT NOT NULL,
+                category TEXT NOT NULL,
+                image_url TEXT,
+                author TEXT DEFAULT 'NATUREIVOY',
+                featured INTEGER DEFAULT 0,
+                created_at TEXT NOT NULL
+            )
+        """)
+
+        count = db.execute(
+            "SELECT COUNT(*) FROM posts"
+        ).fetchone()[0]
+
+        if count == 0:
+            samples = [
+                (
+                    "The Future of Artificial Intelligence",
+                    "the-future-of-artificial-intelligence",
+                    "Discover how artificial intelligence is transforming "
+                    "the world and creating new opportunities.",
+                    "Artificial intelligence is changing how we work, learn "
+                    "and communicate. From intelligent assistants to "
+                    "advanced machine learning, AI is becoming an important "
+                    "part of modern life.\n\nThe future will depend on how "
+                    "responsibly we develop and use these technologies.",
+                    "Technology",
+                    "https://images.unsplash.com/photo-1677442136019-21780ecad995",
+                    1
+                ),
+                (
+                    "The Power of Continuous Learning",
+                    "the-power-of-continuous-learning",
+                    "Small steps toward learning can create meaningful "
+                    "changes in your life.",
+                    "Learning is a lifelong process. Every new skill, "
+                    "experience and challenge gives us an opportunity to "
+                    "grow.\n\nStay curious, keep practicing and never stop "
+                    "exploring new ideas.",
+                    "Education",
+                    "https://images.unsplash.com/photo-1455390582262-044cdead277a",
+                    0
+                )
+            ]
+
+            for post in samples:
+                db.execute("""
+                    INSERT INTO posts
+                    (title, slug, excerpt, content, category,
+                     image_url, featured, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """, (*post, datetime.now(timezone.utc).isoformat()))
+
+
+def make_slug(title):
+    slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
+    base = slug or "article"
+    candidate = base
+    counter = 1
+
+    with get_db() as db:
+        while db.execute(
+            "SELECT id FROM posts WHERE slug = ?", (candidate,)
+        ).fetchone():
+            candidate = f"{base}-{counter}"
+            counter += 1
+
+    return candidate
+
+
+def csrf_token():
+    if "_csrf_token" not in session:
+        session["_csrf_token"] = secrets.token_urlsafe(32)
+    return session["_csrf_token"]
+
+
+app.jinja_env.globals["csrf_token"] = csrf_token
+
+
+@app.before_request
+def protect_forms():
+    if request.method == "POST":
+        token = request.form.get("_csrf_token")
+        expected = session.get("_csrf_token")
+
+        if not token or not expected or not secrets.compare_digest(
+            token, expected
+        ):
+            abort(400, description="Invalid form security token.")
+
+
+def admin_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not session.get("admin"):
+            flash("Please log in to continue.", "error")
+            return redirect(url_for("login"))
+        return view(*args, **kwargs)
+    return wrapped
+
+
+@app.context_processor
+def global_data():
+    with get_db() as db:
+        categories = db.execute("""
+            SELECT category, COUNT(*) AS total
+            FROM posts
+            GROUP BY category
+            ORDER BY category
+        """).fetchall()
+
+    return {"categories": categories, "site_name": "NATUREIVOY BLOG"}
+
+
+@app.route("/")
+def index():
+    search = request.args.get("q", "").strip()
+    category = request.args.get("category", "").strip()
+
+    query = "SELECT * FROM posts WHERE 1=1"
+    params = []
+
+    if search:
+        query += " AND (title LIKE ? OR excerpt LIKE ? OR content LIKE ?)"
+        term = f"%{search}%"
+        params.extend([term, term, term])
+
+    if category:
+        query += " AND category = ?"
+        params.append(category)
+
+    query += " ORDER BY featured DESC, created_at DESC"
+
+    with get_db() as db:
+        posts = db.execute(query, params).fetchall()
+        featured = db.execute("""
+            SELECT * FROM posts
+            WHERE featured = 1
+            ORDER BY created_at DESC
+            LIMIT 1
+        """).fetchone()
+
+    return render_template(
+        "index.html",
+        posts=posts,
+        featured=featured,
+        search=search,
+        selected_category=category
+    )
+
+
+@app.route("/post/<slug>")
+def post_detail(slug):
+    with get_db() as db:
+        post = db.execute(
+            "SELECT * FROM posts WHERE slug = ?", (slug,)
+        ).fetchone()
+
+        if not post:
+            abort(404)
+
+        related = db.execute("""
+            SELECT * FROM posts
+            WHERE category = ? AND id != ?
+            ORDER BY created_at DESC LIMIT 3
+        """, (post["category"], post["id"])).fetchall()
+
+    return render_template("post.html", post=post, related=related)
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if session.get("admin") and request.method == "GET":
+        return redirect(url_for("admin"))
+
+    if request.method == "POST":
+        username = request.form.get("username", "")
+        password = request.form.get("password", "")
+
+        if (
+            secrets.compare_digest(username, ADMIN_USERNAME)
+            and secrets.compare_digest(password, ADMIN_PASSWORD)
+        ):
+            session.clear()
+            session["admin"] = True
+            flash("Welcome to your dashboard!", "success")
+            return redirect(url_for("admin"))
+
+        flash("Invalid username or password.", "error")
+
+    return render_template("login.html")
+
+
+@app.route("/logout", methods=["POST"])
+@admin_required
+def logout():
+    session.clear()
+    flash("You have been logged out.", "success")
+    return redirect(url_for("index"))
+
+
+@app.route("/admin")
+@admin_required
+def admin():
+    with get_db() as db:
+        posts = db.execute("""
+            SELECT * FROM posts ORDER BY created_at DESC
+        """).fetchall()
+
+    return render_template("admin.html", posts=posts)
+
+
+@app.route("/admin/new", methods=["GET", "POST"])
+@admin_required
+def new_post():
+    if request.method == "POST":
+        title = request.form.get("title", "").strip()
+        excerpt = request.form.get("excerpt", "").strip()
+        content = request.form.get("content", "").strip()
+        category = request.form.get("category", "").strip()
+        image_url = request.form.get("image_url", "").strip()
+        featured = 1 if request.form.get("featured") == "on" else 0
+
+        if not all([title, excerpt, content, category]):
+            flash("Please fill in all required fields.", "error")
+            return render_template("post_form.html", post=None)
+
+        if image_url and not image_url.startswith(("https://", "http://")):
+            flash("Image URL must start with http:// or https://.", "error")
+            return render_template("post_form.html", post=None)
+
+        with get_db() as db:
+            db.execute("""
+                INSERT INTO posts
+                (title, slug, excerpt, content, category,
+                 image_url, featured, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                title, make_slug(title), excerpt, content,
+                category, image_url, featured,
+                datetime.now(timezone.utc).isoformat()
+            ))
+
+        flash("Article published successfully!", "success")
+        return redirect(url_for("admin"))
+
+    return render_template("post_form.html", post=None)
+
+
+@app.route("/admin/edit/<int:post_id>", methods=["GET", "POST"])
+@admin_required
+def edit_post(post_id):
+    with get_db() as db:
+        post = db.execute(
+            "SELECT * FROM posts WHERE id = ?", (post_id,)
+        ).fetchone()
+
+    if not post:
+        abort(404)
+
+    if request.method == "POST":
+        title = request.form.get("title", "").strip()
+        excerpt = request.form.get("excerpt", "").strip()
+        content = request.form.get("content", "").strip()
+        category = request.form.get("category", "").strip()
+        image_url = request.form.get("image_url", "").strip()
+        featured = 1 if request.form.get("featured") == "on" else 0
+
+        if not all([title, excerpt, content, category]):
+            flash("Please fill in all required fields.", "error")
+            return render_template("post_form.html", post=post)
+
+        if image_url and not image_url.startswith(("https://", "http://")):
+            flash("Image URL must start with http:// or https://.", "error")
+            return render_template("post_form.html", post=post)
+
+        with get_db() as db:
+            db.execute("""
+                UPDATE posts
+                SET title=?, excerpt=?, content=?, category=?,
+                    image_url=?, featured=?
+                WHERE id=?
+            """, (
+                title, excerpt, content, category,
+                image_url, featured, post_id
+            ))
+
+        flash("Article updated successfully!", "success")
+        return redirect(url_for("admin"))
+
+    return render_template("post_form.html", post=post)
+
+
+@app.route("/admin/delete/<int:post_id>", methods=["POST"])
+@admin_required
+def delete_post(post_id):
+    with get_db() as db:
+        db.execute("DELETE FROM posts WHERE id = ?", (post_id,))
+
+    flash("Article deleted.", "success")
+    return redirect(url_for("admin"))
+
+
+@app.errorhandler(404)
+def not_found(error):
+    return render_template("404.html"), 404
+
+
+@app.errorhandler(400)
+def bad_request(error):
+    return render_template("404.html", message="Invalid request."), 400
+
+
+init_db()
+
+if __name__ == "__main__":
+    app.run(debug=True)

@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+
+{% block title %}{{ post.title }} | NATUREIVOY BLOG{% endblock %}
+
+{% block description %}{{ post.excerpt }}{% endblock %}
+
+{% block content %}
+
+<article class="article-container">
+
+    <div class="article-header">
+
+        <a href="{{ url_for('index', category=post.category) }}"
+           class="category-label">
+            {{ post.category }}
+        </a>
+
+        <h1>{{ post.title }}</h1>
+
+        <p class="article-excerpt">{{ post.excerpt }}</p>
+
+        <div class="article-meta">
+            <span>By {{ post.author }}</span>
+            <span>•</span>
+            <span>{{ post.created_at[:10] }}</span>
+        </div>
+
+    </div>
+
+    {% if post.image_url %}
+    <img src="{{ post.image_url }}"
+         alt="{{ post.title }}" class="article-cover">
+    {% endif %}
+
+    <div class="article-body">
+        {% for paragraph in post.content.split('\n') %}
+            {% if paragraph.strip() %}
+                <p>{{ paragraph }}</p>
+            {% endif %}
+        {% endfor %}
+    </div>
+
+    <div class="article-bottom">
+        <a href="{{ url_for('index') }}" class="read-link">
+            ← Back to Home
+        </a>
+    </div>
+
+</article>
+
+{% if related %}
+
+<section class="container related-section">
+    <div class="section-heading">
+        <h2>Related Articles</h2>
+    </div>
+
+    <div class="post-grid">
+
+        {% for item in related %}
+        <article class="post-card">
+
+            {% if item.image_url %}
+            <a href="{{ url_for('post_detail', slug=item.slug) }}">
+                <img src="{{ item.image_url }}" alt="{{ item.title }}"
+                     class="post-image" loading="lazy">
+            </a>
+            {% endif %}
+
+            <div class="post-card-content">
+                <span class="category-label">{{ item.category }}</span>
+                <h3>
+                    <a href="{{ url_for('post_detail', slug=item.slug) }}">
+                        {{ item.title }}
+                    </a>
+                </h3>
+                <p>{{ item.excerpt }}</p>
+            </div>
+
+        </article>
+        {% endfor %}
+
+    </div>
+</section>
+
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>{% block title %}NATUREIVOY BLOG | Ideas That Inspire{% endblock %}</title>
+
+    <meta name="description" content="{% block description %}NATUREIVOY BLOG - Explore technology, education, science, lifestyle, motivation and more.{% endblock %}">
+    <meta name="theme-color" content="#ffffff">
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="{{ url_for('static', filename='js/main.js') }}" defer></script>
+
+    {% block head %}{% endblock %}
+</head>
+
+<body>
+
+<header class="site-header">
+    <div class="header-inner">
+
+        <a href="{{ url_for('index') }}" class="logo">
+            NATUREIVOY<span>.</span>
+            <small>BLOG</small>
+        </a>
+
+        <button class="menu-toggle" id="menuToggle" aria-label="Toggle navigation" aria-expanded="false">
+            ☰
+        </button>
+
+        <nav class="main-nav" id="mainNav">
+            <a href="{{ url_for('index') }}">Home</a>
+            <a href="{{ url_for('index', category='Technology') }}">Technology</a>
+            <a href="{{ url_for('index', category='Education') }}">Education</a>
+            <a href="{{ url_for('index') }}#latest">Latest</a>
+            {% if session.get('admin') %}
+            <a href="{{ url_for('admin') }}">Dashboard</a>
+            {% endif %}
+        </nav>
+
+    </div>
+</header>
+
+<main>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            <div class="flash-container">
+                {% for category, message in messages %}
+                    <div class="flash {{ category }}">{{ message }}</div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+
+</main>
+
+<footer class="site-footer">
+    <div class="footer-inner">
+        <div>
+            <a href="{{ url_for('index') }}" class="footer-logo">
+                NATUREIVOY BLOG
+            </a>
+            <p>Ideas, knowledge and inspiration for everyone.</p>
+        </div>
+
+        <div class="footer-links">
+            <a href="{{ url_for('index') }}">Home</a>
+            <a href="{{ url_for('index') }}#latest">Latest</a>
+        </div>
+    </div>
+
+    <div class="copyright">
+        © {{ 2026 }} NATUREIVOY BLOG. All rights reserved.
+    </div>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Login | NATUREIVOY BLOG{% endblock %}
+
+{% block content %}
+
+<section class="login-section">
+
+    <div class="login-card">
+
+        <p class="eyebrow">NATUREIVOY BLOG</p>
+        <h1>Admin Login</h1>
+        <p>Sign in to manage your articles.</p>
+
+        <form method="POST">
+
+            <input type="hidden" name="_csrf_token"
+                   value="{{ csrf_token() }}">
+
+            <label for="username">Username</label>
+            <input type="text" id="username" name="username"
+                   placeholder="Enter username" required
+                   autocomplete="username">
+
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password"
+                   placeholder="Enter password" required
+                   autocomplete="current-password">
+
+            <button type="submit" class="btn btn-dark full-width">
+                Sign In →
+            </button>
+
+        </form>
+
+        <a href="{{ url_for('index') }}" class="back-link">
+            ← Back to Website
+        </a>
+
+    </div>
+
+</section>
+
+{% endblock %}

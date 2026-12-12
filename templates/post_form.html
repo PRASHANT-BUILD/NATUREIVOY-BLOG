@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}
+{% if post and post.id %}Edit Article{% else %}New Article{% endif %} | NATUREIVOY BLOG
+{% endblock %}
+
+{% block content %}
+
+<section class="form-section container">
+
+    <div class="form-heading">
+        <p class="eyebrow">CONTENT MANAGEMENT</p>
+        <h1>{% if post and post.id %}Edit Article{% else %}Create New Article{% endif %}</h1>
+        <p>Share your knowledge and ideas with the world.</p>
+    </div>
+
+    <form method="POST" class="editor-form">
+
+        <input type="hidden" name="_csrf_token"
+               value="{{ csrf_token() }}">
+
+        <label for="title">Article Title *</label>
+        <input type="text" id="title" name="title"
+               value="{{ post.title if post else '' }}"
+               placeholder="Enter article title" required>
+
+        <label for="excerpt">Short Description *</label>
+        <textarea id="excerpt" name="excerpt" rows="3"
+                  placeholder="Write a short introduction..."
+                  required>{{ post.excerpt if post else '' }}</textarea>
+
+        <label for="category">Category *</label>
+        <input type="text" id="category" name="category"
+               value="{{ post.category if post else '' }}"
+               placeholder="Technology, Education, Lifestyle..."
+               required>
+
+        <label for="image_url">Featured Image URL</label>
+        <input type="url" id="image_url" name="image_url"
+               value="{{ post.image_url if post else '' }}"
+               placeholder="https://example.com/image.jpg">
+
+        <label for="content">Article Content *</label>
+        <textarea id="content" name="content" rows="14"
+                  placeholder="Write your complete article here..."
+                  required>{{ post.content if post else '' }}</textarea>
+
+        <label class="checkbox-label">
+            <input type="checkbox" name="featured"
+                   {% if post and post.featured %}checked{% endif %}>
+            Feature this article on the homepage
+        </label>
+
+        <div class="form-buttons">
+            <button type="submit" class="btn btn-dark">
+                {% if post and post.id %}Save Changes{% else %}Publish Article{% endif %}
+            </button>
+
+            <a href="{{ url_for('admin') }}" class="btn btn-outline">
+                Cancel
+            </a>
+        </div>
+
+    </form>
+
+</section>
+
+{% endblock %}
