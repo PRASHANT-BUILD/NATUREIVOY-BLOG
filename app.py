@@ -1,6 +1,7 @@
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from functools import wraps
+import math
 import os
 import re
 import secrets
@@ -20,10 +21,12 @@ from flask import (
 
 load_dotenv()
 
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.3.0"
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 DATABASE = os.path.join(BASE_DIR, "blog.db")
 DEFAULT_CATEGORIES = ["News", "Technology", "Education", "Science", "Lifestyle"]
+OTHERS_CATEGORY_NAME = "Others"
+OTHERS_CATEGORY_SLUG = "others"
 
 app = Flask(__name__)
 
@@ -43,6 +46,9 @@ ADMIN_PASSWORD: str = admin_password_env
 app.config["SECRET_KEY"] = secret_key
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = (
+    os.getenv("SESSION_COOKIE_SECURE", "").lower() in ("1", "true", "yes")
+)
 
 
 @contextmanager
@@ -64,6 +70,26 @@ def slugify(text):
     return re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")
 
 
+def reading_time_minutes(text):
+    words = len((text or "").split())
+    return max(1, math.ceil(words / 200))
+
+
+def get_other_posts(db):
+    default_slugs = {slugify(name) for name in DEFAULT_CATEGORIES}
+    all_posts = db.execute(
+        """
+        SELECT * FROM posts
+        ORDER BY featured DESC, created_at DESC
+        """
+    ).fetchall()
+    return [
+        post
+        for post in all_posts
+        if (slugify(post["category"]) or "general") not in default_slugs
+    ]
+
+
 def get_all_categories(db):
     rows = db.execute(
         """
@@ -75,24 +101,26 @@ def get_all_categories(db):
 
     counts_by_slug = {}
     names_by_slug = {}
+    default_slug_set = set()
 
     for default_name in DEFAULT_CATEGORIES:
         s = slugify(default_name)
         counts_by_slug[s] = 0
         names_by_slug[s] = default_name
+        default_slug_set.add(s)
+
+    others_count = 0
 
     for row in rows:
         s = slugify(row["category"]) or "general"
-        counts_by_slug[s] = counts_by_slug.get(s, 0) + row["total"]
-        if s not in names_by_slug:
-            names_by_slug[s] = row["category"]
+        if s in default_slug_set:
+            counts_by_slug[s] += row["total"]
+        else:
+            others_count += row["total"]
 
     ordered = []
-    seen = set()
-
     for default_name in DEFAULT_CATEGORIES:
         s = slugify(default_name)
-        seen.add(s)
         ordered.append(
             {
                 "category": names_by_slug[s],
@@ -101,15 +129,13 @@ def get_all_categories(db):
             }
         )
 
-    extra_slugs = sorted(s for s in names_by_slug if s not in seen)
-    for s in extra_slugs:
-        ordered.append(
-            {
-                "category": names_by_slug[s],
-                "total": counts_by_slug[s],
-                "slug": s,
-            }
-        )
+    ordered.append(
+        {
+            "category": OTHERS_CATEGORY_NAME,
+            "total": others_count,
+            "slug": OTHERS_CATEGORY_SLUG,
+        }
+    )
 
     return ordered
 
@@ -146,6 +172,12 @@ def init_db():
             )
             """
         )
+
+        msg_cols = {
+            row["name"] for row in db.execute("PRAGMA table_info(messages)").fetchall()
+        }
+        if "is_read" not in msg_cols:
+            db.execute("ALTER TABLE messages ADD COLUMN is_read INTEGER DEFAULT 0")
 
         count = db.execute("SELECT COUNT(*) FROM posts").fetchone()[0]
 
@@ -228,6 +260,7 @@ def csrf_token():
 
 app.jinja_env.globals["csrf_token"] = csrf_token
 app.jinja_env.globals["slugify"] = slugify
+app.jinja_env.globals["reading_time_minutes"] = reading_time_minutes
 
 
 @app.before_request
@@ -322,14 +355,17 @@ def category_page(category_slug):
         if not matched_category:
             abort(404)
 
-        posts = db.execute(
-            """
-            SELECT * FROM posts
-            WHERE LOWER(category) = LOWER(?)
-            ORDER BY featured DESC, created_at DESC
-            """,
-            (matched_category,),
-        ).fetchall()
+        if clean_slug == OTHERS_CATEGORY_SLUG:
+            posts = get_other_posts(db)
+        else:
+            posts = db.execute(
+                """
+                SELECT * FROM posts
+                WHERE LOWER(category) = LOWER(?)
+                ORDER BY featured DESC, created_at DESC
+                """,
+                (matched_category,),
+            ).fetchall()
 
     return render_template(
         "category.html",
@@ -482,6 +518,24 @@ def admin():
         ).fetchall()
 
     return render_template("admin.html", posts=posts, messages=messages)
+
+
+@app.route("/admin/messages/<int:message_id>/toggle-read", methods=["POST"])
+@admin_required
+def toggle_message_read(message_id):
+    with get_db() as db:
+        msg = db.execute(
+            "SELECT is_read FROM messages WHERE id = ?", (message_id,)
+        ).fetchone()
+        if not msg:
+            abort(404)
+        next_state = 0 if msg["is_read"] else 1
+        db.execute(
+            "UPDATE messages SET is_read = ? WHERE id = ?", (next_state, message_id)
+        )
+
+    flash("Message status updated.", "success")
+    return redirect(url_for("admin"))
 
 
 @app.route("/admin/messages/<int:message_id>/delete", methods=["POST"])

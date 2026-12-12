@@ -22,6 +22,8 @@
             <span>By {{ post.author }}</span>
             <span>•</span>
             <span>{{ post.created_at[:10] }}</span>
+            <span>•</span>
+            <span>{{ reading_time_minutes(post.content) }} min read</span>
         </div>
 
     </div>

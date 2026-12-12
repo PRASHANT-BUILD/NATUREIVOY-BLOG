@@ -108,6 +108,7 @@
             <table class="admin-table">
                 <thead>
                     <tr>
+                        <th>Status</th>
                         <th>Sender</th>
                         <th>Subject</th>
                         <th>Message</th>
@@ -119,13 +120,26 @@
                     {% for msg in messages %}
                     <tr>
                         <td>
+                            {% if msg.is_read %}
+                            <span class="muted-small">Read</span>
+                            {% else %}
+                            <strong>Unread</strong>
+                            {% endif %}
+                        </td>
+                        <td>
                             <strong>{{ msg.name }}</strong><br>
                             <span class="muted-small">{{ msg.email }}</span>
                         </td>
                         <td>{{ msg.subject }}</td>
                         <td class="message-cell">{{ msg.message }}</td>
                         <td>{{ msg.created_at[:10] }}</td>
-                        <td>
+                        <td class="table-actions">
+                            <form method="POST" action="{{ url_for('toggle_message_read', message_id=msg.id) }}">
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-outline cookie-btn">
+                                    {% if msg.is_read %}Mark Unread{% else %}Mark Read{% endif %}
+                                </button>
+                            </form>
                             <form method="POST" action="{{ url_for('delete_message', message_id=msg.id) }}" onsubmit="return confirm('Delete this message?')">
                                 <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="delete-link">Delete</button>

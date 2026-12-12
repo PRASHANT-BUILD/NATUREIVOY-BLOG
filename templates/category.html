@@ -2,7 +2,7 @@
 
 {% block title %}{{ category_name }} | NATUREIVOY BLOG{% endblock %}
 
-{% block description %}Explore {{ category_name }} articles and stories on NATUREIVOY BLOG.{% endblock %}
+{% block description %}Explore {{ category_name }} articles, updates, and stories on NATUREIVOY BLOG.{% endblock %}
 
 {% block content %}
 
@@ -10,7 +10,13 @@
     <div class="container">
         <p class="eyebrow">CATEGORY SECTION</p>
         <h1>{{ category_name }}</h1>
-        <p class="page-subtitle">Dedicated stories, updates, and perspectives in {{ category_name }}.</p>
+        <p class="page-subtitle">
+            {% if category_slug == 'others' %}
+            Articles from additional topics outside News, Technology, Education, Science, and Lifestyle.
+            {% else %}
+            Dedicated stories, updates, and perspectives in {{ category_name }}.
+            {% endif %}
+        </p>
     </div>
 </section>
 

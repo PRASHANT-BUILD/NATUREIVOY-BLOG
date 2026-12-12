@@ -2,6 +2,14 @@
 
 All notable changes to **NATUREIVOY BLOG** are documented in this file.
 
+## [1.3.0] - 2026-12-13
+
+### Added
+- Estimated reading time helper and display on article pages (`templates/post.html`).
+- Dynamic meta descriptions on category pages (`templates/category.html`).
+- Read/unread status toggle (`is_read`) for contact messages in `app.py` and `templates/admin.html`.
+- HTTPS-aware `SESSION_COOKIE_SECURE` setting when running under `https://`.
+
 ## [1.2.0] - 2026-12-13
 
 ### Added
