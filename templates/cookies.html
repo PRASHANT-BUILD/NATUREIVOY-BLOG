@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+
+{% block title %}Cookie Policy | NATUREIVOY BLOG{% endblock %}
+
+{% block description %}Details on cookies and browser storage used by NATUREIVOY BLOG and how to manage them.{% endblock %}
+
+{% block content %}
+
+<section class="page-hero">
+    <div class="container">
+        <p class="eyebrow">LEGAL &amp; STORAGE</p>
+        <h1>Cookie Policy</h1>
+        <p class="page-subtitle">Last updated: December 12, 2026</p>
+    </div>
+</section>
+
+<section class="container legal-container">
+    <div class="legal-card">
+        <h2>1. What Cookies &amp; Storage We Use</h2>
+        <p>NATUREIVOY BLOG uses lightweight browser storage mechanisms to keep the site functional and respect your choices:</p>
+        <ul>
+            <li><strong>Strictly Necessary Session Cookies:</strong> Used by Flask to maintain secure session state and verify CSRF tokens on form submissions.</li>
+            <li><strong>Preference Storage (localStorage):</strong> Stores your cookie choice so the consent banner does not repeatedly interrupt your reading session.</li>
+        </ul>
+
+        <h2>2. Third-Party Resources</h2>
+        <p>External resources such as web fonts or linked images may set or log standard network requests according to their respective providers' policies when loaded by your browser.</p>
+
+        <h2>3. Managing Your Preferences</h2>
+        <p>You can update your choice anytime using the cookie prompt or clear cookies and site data directly in your browser settings. Disabling essential cookies may affect form submissions or admin login sessions.</p>
+    </div>
+</section>
+
+{% endblock %}

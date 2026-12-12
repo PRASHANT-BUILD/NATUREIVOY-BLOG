@@ -1,21 +1,29 @@
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from functools import wraps
 import os
 import re
-import sqlite3
 import secrets
-from functools import wraps
-from datetime import datetime, timezone
-from contextlib import contextmanager
+import sqlite3
 
 from dotenv import load_dotenv
 from flask import (
-    Flask, render_template, request, redirect,
-    url_for, session, flash, abort
+    Flask,
+    abort,
+    flash,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
 )
 
 load_dotenv()
 
+APP_VERSION = "1.1.0"
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 DATABASE = os.path.join(BASE_DIR, "blog.db")
+DEFAULT_CATEGORIES = ["News", "Technology", "Education", "Science", "Lifestyle"]
 
 app = Flask(__name__)
 
@@ -52,9 +60,64 @@ def get_db():
         conn.close()
 
 
+def slugify(text):
+    return re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")
+
+
+def get_all_categories(db):
+    rows = db.execute(
+        """
+        SELECT category, COUNT(*) AS total
+        FROM posts
+        GROUP BY category
+        """
+    ).fetchall()
+
+    counts_by_slug = {}
+    names_by_slug = {}
+
+    for default_name in DEFAULT_CATEGORIES:
+        s = slugify(default_name)
+        counts_by_slug[s] = 0
+        names_by_slug[s] = default_name
+
+    for row in rows:
+        s = slugify(row["category"]) or "general"
+        counts_by_slug[s] = counts_by_slug.get(s, 0) + row["total"]
+        if s not in names_by_slug:
+            names_by_slug[s] = row["category"]
+
+    ordered = []
+    seen = set()
+
+    for default_name in DEFAULT_CATEGORIES:
+        s = slugify(default_name)
+        seen.add(s)
+        ordered.append(
+            {
+                "category": names_by_slug[s],
+                "total": counts_by_slug[s],
+                "slug": s,
+            }
+        )
+
+    extra_slugs = sorted(s for s in names_by_slug if s not in seen)
+    for s in extra_slugs:
+        ordered.append(
+            {
+                "category": names_by_slug[s],
+                "total": counts_by_slug[s],
+                "slug": s,
+            }
+        )
+
+    return ordered
+
+
 def init_db():
     with get_db() as db:
-        db.execute("""
+        db.execute(
+            """
             CREATE TABLE IF NOT EXISTS posts (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 title TEXT NOT NULL,
@@ -67,11 +130,24 @@ def init_db():
                 featured INTEGER DEFAULT 0,
                 created_at TEXT NOT NULL
             )
-        """)
+            """
+        )
 
-        count = db.execute(
-            "SELECT COUNT(*) FROM posts"
-        ).fetchone()[0]
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                email TEXT NOT NULL,
+                subject TEXT NOT NULL,
+                message TEXT NOT NULL,
+                is_read INTEGER DEFAULT 0,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+
+        count = db.execute("SELECT COUNT(*) FROM posts").fetchone()[0]
 
         if count == 0:
             samples = [
@@ -87,7 +163,7 @@ def init_db():
                     "responsibly we develop and use these technologies.",
                     "Technology",
                     "https://images.unsplash.com/photo-1677442136019-21780ecad995",
-                    1
+                    1,
                 ),
                 (
                     "The Power of Continuous Learning",
@@ -100,22 +176,37 @@ def init_db():
                     "exploring new ideas.",
                     "Education",
                     "https://images.unsplash.com/photo-1455390582262-044cdead277a",
-                    0
-                )
+                    0,
+                ),
+                (
+                    "Weekly Dispatch: Building Calm, Resilient Software",
+                    "weekly-dispatch-building-calm-resilient-software",
+                    "Notes on sustainable engineering habits, clear documentation, "
+                    "and thoughtful product launches.",
+                    "Shipping reliable software does not require constant urgency. "
+                    "Small, well-tested increments keep codebases maintainable "
+                    "and teams focused.\n\nEach release should solve real problems "
+                    "without adding unnecessary complexity.",
+                    "News",
+                    "https://images.unsplash.com/photo-1504711434969-e33886168f5c",
+                    0,
+                ),
             ]
 
             for post in samples:
-                db.execute("""
+                db.execute(
+                    """
                     INSERT INTO posts
                     (title, slug, excerpt, content, category,
                      image_url, featured, created_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """, (*post, datetime.now(timezone.utc).isoformat()))
+                    """,
+                    (*post, datetime.now(timezone.utc).isoformat()),
+                )
 
 
 def make_slug(title):
-    slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
-    base = slug or "article"
+    base = slugify(title) or "article"
     candidate = base
     counter = 1
 
@@ -136,6 +227,7 @@ def csrf_token():
 
 
 app.jinja_env.globals["csrf_token"] = csrf_token
+app.jinja_env.globals["slugify"] = slugify
 
 
 @app.before_request
@@ -157,20 +249,20 @@ def admin_required(view):
             flash("Please log in to continue.", "error")
             return redirect(url_for("login"))
         return view(*args, **kwargs)
+
     return wrapped
 
 
 @app.context_processor
 def global_data():
     with get_db() as db:
-        categories = db.execute("""
-            SELECT category, COUNT(*) AS total
-            FROM posts
-            GROUP BY category
-            ORDER BY category
-        """).fetchall()
+        category_items = get_all_categories(db)
 
-    return {"categories": categories, "site_name": "NATUREIVOY BLOG"}
+    return {
+        "categories": category_items,
+        "site_name": "NATUREIVOY BLOG",
+        "app_version": APP_VERSION,
+    }
 
 
 @app.route("/")
@@ -187,26 +279,63 @@ def index():
         params.extend([term, term, term])
 
     if category:
-        query += " AND category = ?"
+        query += " AND LOWER(category) = LOWER(?)"
         params.append(category)
 
     query += " ORDER BY featured DESC, created_at DESC"
 
     with get_db() as db:
         posts = db.execute(query, params).fetchall()
-        featured = db.execute("""
+        featured = db.execute(
+            """
             SELECT * FROM posts
             WHERE featured = 1
             ORDER BY created_at DESC
             LIMIT 1
-        """).fetchone()
+            """
+        ).fetchone()
 
     return render_template(
         "index.html",
         posts=posts,
         featured=featured,
         search=search,
-        selected_category=category
+        selected_category=category,
+    )
+
+
+@app.route("/category/<category_slug>")
+def category_page(category_slug):
+    clean_slug = slugify(category_slug)
+    if not clean_slug:
+        abort(404)
+
+    with get_db() as db:
+        all_categories = get_all_categories(db)
+        matched_category = None
+
+        for item in all_categories:
+            if item["slug"] == clean_slug:
+                matched_category = item["category"]
+                break
+
+        if not matched_category:
+            abort(404)
+
+        posts = db.execute(
+            """
+            SELECT * FROM posts
+            WHERE LOWER(category) = LOWER(?)
+            ORDER BY featured DESC, created_at DESC
+            """,
+            (matched_category,),
+        ).fetchall()
+
+    return render_template(
+        "category.html",
+        category_name=matched_category,
+        category_slug=clean_slug,
+        posts=posts,
     )
 
 
@@ -220,13 +349,91 @@ def post_detail(slug):
         if not post:
             abort(404)
 
-        related = db.execute("""
+        related = db.execute(
+            """
             SELECT * FROM posts
             WHERE category = ? AND id != ?
             ORDER BY created_at DESC LIMIT 3
-        """, (post["category"], post["id"])).fetchall()
+            """,
+            (post["category"], post["id"]),
+        ).fetchall()
 
     return render_template("post.html", post=post, related=related)
+
+
+@app.route("/about")
+def about():
+    return render_template("about.html")
+
+
+@app.route("/contact", methods=["GET", "POST"])
+def contact():
+    draft = {"name": "", "email": "", "subject": "", "message": ""}
+
+    if request.method == "POST":
+        draft["name"] = request.form.get("name", "").strip()
+        draft["email"] = request.form.get("email", "").strip()
+        draft["subject"] = request.form.get("subject", "").strip()
+        draft["message"] = request.form.get("message", "").strip()
+        consent = request.form.get("consent")
+
+        if not all([draft["name"], draft["email"], draft["subject"], draft["message"]]):
+            flash("Please complete all required fields.", "error")
+            return render_template("contact.html", draft=draft)
+
+        if not consent:
+            flash("Please confirm privacy consent before sending your message.", "error")
+            return render_template("contact.html", draft=draft)
+
+        with get_db() as db:
+            db.execute(
+                """
+                INSERT INTO messages (name, email, subject, message, is_read, created_at)
+                VALUES (?, ?, ?, ?, 0, ?)
+                """,
+                (
+                    draft["name"],
+                    draft["email"],
+                    draft["subject"],
+                    draft["message"],
+                    datetime.now(timezone.utc).isoformat(),
+                ),
+            )
+
+        flash("Your message has been sent.", "success")
+        return redirect(url_for("contact"))
+
+    return render_template("contact.html", draft=draft)
+
+
+@app.route("/privacy-policy")
+def privacy_policy():
+    return render_template("privacy.html")
+
+
+@app.route("/cookie-policy")
+def cookie_policy():
+    return render_template("cookies.html")
+
+
+@app.route("/terms")
+def terms():
+    return render_template("terms.html")
+
+
+@app.route("/disclaimer")
+def disclaimer():
+    return render_template("disclaimer.html")
+
+
+@app.route("/copyright")
+def copyright_policy():
+    return render_template("copyright.html")
+
+
+@app.route("/content-removal")
+def content_removal():
+    return render_template("content_removal.html")
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -238,9 +445,8 @@ def login():
         username = request.form.get("username", "")
         password = request.form.get("password", "")
 
-        if (
-            secrets.compare_digest(username, ADMIN_USERNAME)
-            and secrets.compare_digest(password, ADMIN_PASSWORD)
+        if secrets.compare_digest(username, ADMIN_USERNAME) and secrets.compare_digest(
+            password, ADMIN_PASSWORD
         ):
             session.clear()
             session["admin"] = True
@@ -264,11 +470,28 @@ def logout():
 @admin_required
 def admin():
     with get_db() as db:
-        posts = db.execute("""
+        posts = db.execute(
+            """
             SELECT * FROM posts ORDER BY created_at DESC
-        """).fetchall()
+            """
+        ).fetchall()
+        messages = db.execute(
+            """
+            SELECT * FROM messages ORDER BY created_at DESC
+            """
+        ).fetchall()
 
-    return render_template("admin.html", posts=posts)
+    return render_template("admin.html", posts=posts, messages=messages)
+
+
+@app.route("/admin/messages/<int:message_id>/delete", methods=["POST"])
+@admin_required
+def delete_message(message_id):
+    with get_db() as db:
+        db.execute("DELETE FROM messages WHERE id = ?", (message_id,))
+
+    flash("Message deleted.", "success")
+    return redirect(url_for("admin"))
 
 
 @app.route("/admin/new", methods=["GET", "POST"])
@@ -291,16 +514,24 @@ def new_post():
             return render_template("post_form.html", post=None)
 
         with get_db() as db:
-            db.execute("""
+            db.execute(
+                """
                 INSERT INTO posts
                 (title, slug, excerpt, content, category,
                  image_url, featured, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """, (
-                title, make_slug(title), excerpt, content,
-                category, image_url, featured,
-                datetime.now(timezone.utc).isoformat()
-            ))
+                """,
+                (
+                    title,
+                    make_slug(title),
+                    excerpt,
+                    content,
+                    category,
+                    image_url,
+                    featured,
+                    datetime.now(timezone.utc).isoformat(),
+                ),
+            )
 
         flash("Article published successfully!", "success")
         return redirect(url_for("admin"))
@@ -336,15 +567,15 @@ def edit_post(post_id):
             return render_template("post_form.html", post=post)
 
         with get_db() as db:
-            db.execute("""
+            db.execute(
+                """
                 UPDATE posts
                 SET title=?, excerpt=?, content=?, category=?,
                     image_url=?, featured=?
                 WHERE id=?
-            """, (
-                title, excerpt, content, category,
-                image_url, featured, post_id
-            ))
+                """,
+                (title, excerpt, content, category, image_url, featured, post_id),
+            )
 
         flash("Article updated successfully!", "success")
         return redirect(url_for("admin"))

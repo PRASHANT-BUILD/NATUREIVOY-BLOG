@@ -10,8 +10,7 @@
 
     <div class="article-header">
 
-        <a href="{{ url_for('index', category=post.category) }}"
-           class="category-label">
+        <a href="{{ url_for('category_page', category_slug=slugify(post.category) or 'general') }}" class="category-label">
             {{ post.category }}
         </a>
 
@@ -28,8 +27,7 @@
     </div>
 
     {% if post.image_url %}
-    <img src="{{ post.image_url }}"
-         alt="{{ post.title }}" class="article-cover">
+    <img src="{{ post.image_url }}" alt="{{ post.title }}" class="article-cover">
     {% endif %}
 
     <div class="article-body">
@@ -62,13 +60,12 @@
 
             {% if item.image_url %}
             <a href="{{ url_for('post_detail', slug=item.slug) }}">
-                <img src="{{ item.image_url }}" alt="{{ item.title }}"
-                     class="post-image" loading="lazy">
+                <img src="{{ item.image_url }}" alt="{{ item.title }}" class="post-image" loading="lazy">
             </a>
             {% endif %}
 
             <div class="post-card-content">
-                <span class="category-label">{{ item.category }}</span>
+                <a href="{{ url_for('category_page', category_slug=slugify(item.category) or 'general') }}" class="category-label">{{ item.category }}</a>
                 <h3>
                     <a href="{{ url_for('post_detail', slug=item.slug) }}">
                         {{ item.title }}

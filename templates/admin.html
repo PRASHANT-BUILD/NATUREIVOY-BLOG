@@ -10,7 +10,7 @@
         <div>
             <p class="eyebrow">CONTROL PANEL</p>
             <h1>Dashboard</h1>
-            <p>Manage your published articles.</p>
+            <p>Manage your published articles and visitor messages.</p>
         </div>
 
         <div class="admin-actions">
@@ -19,8 +19,7 @@
             </a>
 
             <form method="POST" action="{{ url_for('logout') }}">
-                <input type="hidden" name="_csrf_token"
-                       value="{{ csrf_token() }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                 <button class="btn btn-outline" type="submit">
                     Logout
                 </button>
@@ -32,6 +31,10 @@
         <div class="stat-card">
             <span>Total Articles</span>
             <strong>{{ posts|length }}</strong>
+        </div>
+        <div class="stat-card">
+            <span>Messages</span>
+            <strong>{{ messages|length }}</strong>
         </div>
     </div>
 
@@ -67,19 +70,15 @@
 
                     <td class="table-actions">
 
-                        <a href="{{ url_for('post_detail', slug=post.slug) }}"
-                           target="_blank">View</a>
+                        <a href="{{ url_for('post_detail', slug=post.slug) }}" target="_blank">View</a>
 
                         <a href="{{ url_for('edit_post', post_id=post.id) }}">
                             Edit
                         </a>
 
-                        <form method="POST"
-                              action="{{ url_for('delete_post', post_id=post.id) }}"
-                              onsubmit="return confirm('Delete this article?')">
+                        <form method="POST" action="{{ url_for('delete_post', post_id=post.id) }}" onsubmit="return confirm('Delete this article?')">
 
-                            <input type="hidden" name="_csrf_token"
-                                   value="{{ csrf_token() }}">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
 
                             <button type="submit" class="delete-link">
                                 Delete
@@ -94,6 +93,52 @@
             </tbody>
         </table>
 
+    </div>
+
+    <div class="inbox-section">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">VISITOR INBOX</p>
+                <h2>Contact Messages</h2>
+            </div>
+        </div>
+
+        {% if messages %}
+        <div class="admin-table-wrapper">
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th>Sender</th>
+                        <th>Subject</th>
+                        <th>Message</th>
+                        <th>Date</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for msg in messages %}
+                    <tr>
+                        <td>
+                            <strong>{{ msg.name }}</strong><br>
+                            <span class="muted-small">{{ msg.email }}</span>
+                        </td>
+                        <td>{{ msg.subject }}</td>
+                        <td class="message-cell">{{ msg.message }}</td>
+                        <td>{{ msg.created_at[:10] }}</td>
+                        <td>
+                            <form method="POST" action="{{ url_for('delete_message', message_id=msg.id) }}" onsubmit="return confirm('Delete this message?')">
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="delete-link">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="empty-inbox">No contact messages yet.</p>
+        {% endif %}
     </div>
 
 </section>

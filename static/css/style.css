@@ -84,7 +84,7 @@ button {
 .main-nav {
     display: flex;
     align-items: center;
-    gap: 34px;
+    gap: 28px;
 }
 
 .main-nav a {
@@ -104,10 +104,17 @@ button {
     font-size: 25px;
 }
 
-.hero {
+.hero, .page-hero {
     background: var(--soft);
     text-align: center;
+}
+
+.hero {
     padding: 105px 20px 100px;
+}
+
+.page-hero {
+    padding: 72px 20px 66px;
 }
 
 .hero-inner {
@@ -123,18 +130,26 @@ button {
     margin-bottom: 17px;
 }
 
-.hero h1, .article-header h1 {
+.hero h1, .article-header h1, .page-hero h1 {
     font-family: 'Playfair Display', serif;
     font-size: clamp(40px, 6vw, 70px);
     line-height: 1.15;
     letter-spacing: -1.8px;
 }
 
-.hero-description {
-    max-width: 570px;
-    margin: 22px auto 30px;
+.page-hero h1 {
+    font-size: clamp(34px, 4.5vw, 52px);
+}
+
+.hero-description, .page-subtitle {
+    max-width: 620px;
+    margin: 18px auto 0;
     color: var(--gray);
     font-size: 16px;
+}
+
+.hero-description {
+    margin-bottom: 30px;
 }
 
 .btn {
@@ -198,7 +213,7 @@ button {
     font-weight: 700;
 }
 
-.featured-section, .latest-section, .related-section {
+.featured-section, .latest-section, .related-section, .legal-container, .contact-grid {
     padding-top: 60px;
     padding-bottom: 65px;
 }
@@ -268,6 +283,11 @@ button {
     font-weight: 800;
     border-bottom: 1px solid var(--accent);
     padding-bottom: 3px;
+}
+
+.inline-link {
+    color: var(--accent);
+    text-decoration: underline;
 }
 
 .category-list {
@@ -398,6 +418,72 @@ button {
     padding-top: 25px;
 }
 
+.legal-container {
+    max-width: 860px;
+}
+
+.legal-card {
+    border: 1px solid var(--light-gray);
+    background: var(--background);
+    padding: 40px;
+}
+
+.legal-card h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 26px;
+    margin: 24px 0 10px;
+}
+
+.legal-card h2:first-child {
+    margin-top: 0;
+}
+
+.legal-card p {
+    color: #333;
+    margin-bottom: 14px;
+}
+
+.legal-card ul {
+    margin: 0 0 18px 22px;
+    color: #333;
+}
+
+.legal-card li {
+    margin-bottom: 8px;
+}
+
+.page-cta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 26px;
+}
+
+.contact-grid {
+    display: grid;
+    grid-template-columns: 1.4fr 0.8fr;
+    gap: 32px;
+    align-items: start;
+}
+
+.contact-aside {
+    background: var(--soft);
+    border: 1px solid var(--light-gray);
+    padding: 28px;
+}
+
+.contact-aside h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 24px;
+    margin-bottom: 12px;
+}
+
+.contact-aside p {
+    color: var(--gray);
+    font-size: 14px;
+    margin-bottom: 14px;
+}
+
 .login-section {
     min-height: 650px;
     display: grid;
@@ -479,13 +565,16 @@ button {
 }
 
 .dashboard-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
     margin-bottom: 25px;
 }
 
 .stat-card {
     background: var(--soft);
     padding: 20px;
-    width: 180px;
+    min-width: 180px;
 }
 
 .stat-card span {
@@ -512,6 +601,7 @@ button {
     padding: 17px 12px;
     border-bottom: 1px solid var(--light-gray);
     font-size: 13px;
+    vertical-align: top;
 }
 
 .admin-table th {
@@ -533,6 +623,25 @@ button {
     color: var(--danger);
     background: none;
     border: none;
+}
+
+.inbox-section {
+    margin-top: 60px;
+}
+
+.muted-small {
+    color: var(--gray);
+    font-size: 12px;
+}
+
+.message-cell {
+    max-width: 360px;
+    white-space: pre-line;
+}
+
+.empty-inbox {
+    color: var(--gray);
+    font-size: 14px;
 }
 
 .form-section {
@@ -562,7 +671,7 @@ button {
 
 .checkbox-label {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 10px;
     font-size: 13px;
     margin: 10px 0;
@@ -619,7 +728,7 @@ button {
 .site-footer {
     background: #171717;
     color: white;
-    padding: 55px 5% 20px;
+    padding: 55px 5% 24px;
 }
 
 .footer-inner {
@@ -627,7 +736,7 @@ button {
     margin: auto;
     display: flex;
     justify-content: space-between;
-    gap: 30px;
+    gap: 40px;
 }
 
 .footer-logo {
@@ -643,8 +752,31 @@ button {
 
 .footer-links {
     display: flex;
-    gap: 25px;
+    gap: 48px;
     font-size: 13px;
+}
+
+.footer-column {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.footer-column strong {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--accent);
+    margin-bottom: 4px;
+}
+
+.footer-column a {
+    color: #ddd;
+    transition: color .2s;
+}
+
+.footer-column a:hover {
+    color: #fff;
 }
 
 .copyright {
@@ -654,6 +786,49 @@ button {
     border-top: 1px solid #383838;
     color: #aaa;
     font-size: 11px;
+}
+
+.cookie-banner {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    z-index: 200;
+    background: #fff;
+    border: 1px solid var(--black);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+    padding: 18px 22px;
+}
+
+.cookie-inner {
+    max-width: 1160px;
+    margin: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+}
+
+.cookie-inner p {
+    font-size: 13px;
+    color: var(--black);
+    max-width: 720px;
+}
+
+.cookie-inner a {
+    color: var(--accent);
+    text-decoration: underline;
+}
+
+.cookie-actions {
+    display: flex;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.cookie-btn {
+    padding: 10px 16px;
+    font-size: 12px;
 }
 
 @media (max-width: 850px) {
@@ -667,6 +842,10 @@ button {
 
     .featured-image {
         height: 300px;
+    }
+
+    .contact-grid {
+        grid-template-columns: 1fr;
     }
 
     .main-nav {
@@ -729,22 +908,23 @@ button {
         font-size: 27px;
     }
 
+    .legal-card, .editor-form, .login-card {
+        padding: 24px;
+    }
+
     .admin-header,
-    .footer-inner {
+    .footer-inner,
+    .cookie-inner {
         flex-direction: column;
         align-items: flex-start;
     }
 
-    .admin-actions {
+    .footer-links {
+        gap: 28px;
+    }
+
+    .admin-actions, .cookie-actions {
         flex-wrap: wrap;
-    }
-
-    .login-card {
-        padding: 28px;
-    }
-
-    .editor-form {
-        padding: 20px;
     }
 
     .article-container {

@@ -43,13 +43,12 @@
     <article class="featured-card">
         {% if featured.image_url %}
         <a href="{{ url_for('post_detail', slug=featured.slug) }}">
-            <img src="{{ featured.image_url }}" alt="{{ featured.title }}"
-                 class="featured-image" loading="lazy">
+            <img src="{{ featured.image_url }}" alt="{{ featured.title }}" class="featured-image" loading="lazy">
         </a>
         {% endif %}
 
         <div class="featured-content">
-            <span class="category-label">{{ featured.category }}</span>
+            <a href="{{ url_for('category_page', category_slug=slugify(featured.category) or 'general') }}" class="category-label">{{ featured.category }}</a>
 
             <h2>
                 <a href="{{ url_for('post_detail', slug=featured.slug) }}">
@@ -59,8 +58,7 @@
 
             <p>{{ featured.excerpt }}</p>
 
-            <a href="{{ url_for('post_detail', slug=featured.slug) }}"
-               class="read-link">Read Full Article ↗</a>
+            <a href="{{ url_for('post_detail', slug=featured.slug) }}" class="read-link">Read Full Article ↗</a>
         </div>
     </article>
 </section>
@@ -87,14 +85,12 @@
     </div>
 
     <div class="category-list">
-        <a href="{{ url_for('index') }}"
-           class="{% if not selected_category %}active{% endif %}">
+        <a href="{{ url_for('index') }}#latest" class="{% if not selected_category %}active{% endif %}">
             All
         </a>
 
         {% for item in categories %}
-        <a href="{{ url_for('index', category=item.category) }}"
-           class="{% if selected_category == item.category %}active{% endif %}">
+        <a href="{{ url_for('category_page', category_slug=item.slug) }}">
             {{ item.category }}
         </a>
         {% endfor %}
@@ -108,13 +104,10 @@
 
         <article class="post-card">
 
-            <a href="{{ url_for('post_detail', slug=post.slug) }}"
-               class="post-image-link">
+            <a href="{{ url_for('post_detail', slug=post.slug) }}" class="post-image-link">
 
                 {% if post.image_url %}
-                <img src="{{ post.image_url }}"
-                     alt="{{ post.title }}" class="post-image"
-                     loading="lazy">
+                <img src="{{ post.image_url }}" alt="{{ post.title }}" class="post-image" loading="lazy">
                 {% else %}
                 <div class="image-placeholder">NATUREIVOY</div>
                 {% endif %}
@@ -123,7 +116,7 @@
 
             <div class="post-card-content">
 
-                <span class="category-label">{{ post.category }}</span>
+                <a href="{{ url_for('category_page', category_slug=slugify(post.category) or 'general') }}" class="category-label">{{ post.category }}</a>
 
                 <h3>
                     <a href="{{ url_for('post_detail', slug=post.slug) }}">
@@ -133,8 +126,7 @@
 
                 <p>{{ post.excerpt }}</p>
 
-                <a href="{{ url_for('post_detail', slug=post.slug) }}"
-                   class="read-link">Read Article ↗</a>
+                <a href="{{ url_for('post_detail', slug=post.slug) }}" class="read-link">Read Article ↗</a>
 
             </div>
 

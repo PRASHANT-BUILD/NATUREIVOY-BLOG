@@ -6,7 +6,7 @@
 
     <title>{% block title %}NATUREIVOY BLOG | Ideas That Inspire{% endblock %}</title>
 
-    <meta name="description" content="{% block description %}NATUREIVOY BLOG - Explore technology, education, science, lifestyle, motivation and more.{% endblock %}">
+    <meta name="description" content="{% block description %}NATUREIVOY BLOG - Explore news, technology, education, science, lifestyle, and more.{% endblock %}">
     <meta name="theme-color" content="#ffffff">
 
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -31,9 +31,11 @@
 
         <nav class="main-nav" id="mainNav">
             <a href="{{ url_for('index') }}">Home</a>
-            <a href="{{ url_for('index', category='Technology') }}">Technology</a>
-            <a href="{{ url_for('index', category='Education') }}">Education</a>
-            <a href="{{ url_for('index') }}#latest">Latest</a>
+            {% for item in categories[:4] %}
+            <a href="{{ url_for('category_page', category_slug=item.slug) }}">{{ item.category }}</a>
+            {% endfor %}
+            <a href="{{ url_for('about') }}">About</a>
+            <a href="{{ url_for('contact') }}">Contact</a>
             {% if session.get('admin') %}
             <a href="{{ url_for('admin') }}">Dashboard</a>
             {% endif %}
@@ -68,15 +70,43 @@
         </div>
 
         <div class="footer-links">
-            <a href="{{ url_for('index') }}">Home</a>
-            <a href="{{ url_for('index') }}#latest">Latest</a>
+            <div class="footer-column">
+                <strong>Explore</strong>
+                <a href="{{ url_for('index') }}">Home</a>
+                <a href="{{ url_for('about') }}">About</a>
+                <a href="{{ url_for('contact') }}">Contact</a>
+            </div>
+
+            <div class="footer-column">
+                <strong>Legal</strong>
+                <a href="{{ url_for('privacy_policy') }}">Privacy Policy</a>
+                <a href="{{ url_for('cookie_policy') }}">Cookie Policy</a>
+                <a href="{{ url_for('terms') }}">Terms &amp; Conditions</a>
+                <a href="{{ url_for('disclaimer') }}">Disclaimer</a>
+                <a href="{{ url_for('copyright_policy') }}">Copyright</a>
+                <a href="{{ url_for('content_removal') }}">Content Removal</a>
+            </div>
         </div>
     </div>
 
     <div class="copyright">
-        © {{ 2026 }} NATUREIVOY BLOG. All rights reserved.
+        © {{ 2026 }} NATUREIVOY BLOG. All rights reserved. Version {{ app_version }}
     </div>
 </footer>
+
+<div class="cookie-banner" id="cookieBanner" role="dialog" aria-label="Cookie preferences" hidden>
+    <div class="cookie-inner">
+        <p>
+            We use essential session cookies for site security and local storage for optional preferences. Read our
+            <a href="{{ url_for('cookie_policy') }}">Cookie Policy</a> and
+            <a href="{{ url_for('privacy_policy') }}">Privacy Policy</a>.
+        </p>
+        <div class="cookie-actions">
+            <button type="button" class="btn btn-dark cookie-btn" id="acceptAllCookies">Accept All</button>
+            <button type="button" class="btn btn-outline cookie-btn" id="essentialOnlyCookies">Essential Only</button>
+        </div>
+    </div>
+</div>
 
 </body>
 </html>

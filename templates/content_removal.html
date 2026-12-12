@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}Content Removal Policy | NATUREIVOY BLOG{% endblock %}
+
+{% block description %}How to report infringing, inaccurate, or inappropriate material on NATUREIVOY BLOG.{% endblock %}
+
+{% block content %}
+
+<section class="page-hero">
+    <div class="container">
+        <p class="eyebrow">POLICY &amp; TAKEDOWN</p>
+        <h1>Content Removal Policy</h1>
+        <p class="page-subtitle">Last updated: December 12, 2026</p>
+    </div>
+</section>
+
+<section class="container legal-container">
+    <div class="legal-card">
+        <h2>1. Reporting Concerns</h2>
+        <p>If you believe content on NATUREIVOY BLOG infringes your copyright, violates applicable law, or poses privacy or safety concerns, please reach out through our <a href="{{ url_for('contact') }}" class="inline-link">Contact page</a>.</p>
+
+        <h2>2. Information to Include</h2>
+        <p>To help us review your request promptly, please provide:</p>
+        <ul>
+            <li>The exact URL of the page or article in question.</li>
+            <li>A clear description of the issue or the work you claim is infringed.</li>
+            <li>Your name and contact email so we can follow up if needed.</li>
+        </ul>
+
+        <h2>3. Review &amp; Action</h2>
+        <p>We review removal requests in good faith and may edit, restrict, or remove content where warranted by copyright validity, legal obligations, or platform policies.</p>
+    </div>
+</section>
+
+{% endblock %}

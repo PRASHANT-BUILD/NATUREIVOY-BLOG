@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}Contact | NATUREIVOY BLOG{% endblock %}
+
+{% block description %}Contact NATUREIVOY BLOG for inquiries, feedback, editorial notes, or legal requests.{% endblock %}
+
+{% block content %}
+
+<section class="page-hero">
+    <div class="container">
+        <p class="eyebrow">GET IN TOUCH</p>
+        <h1>Contact Us</h1>
+        <p class="page-subtitle">Questions, suggestions, or policy requests are welcome.</p>
+    </div>
+</section>
+
+<section class="container contact-grid">
+
+    <form method="POST" class="editor-form">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+
+        <label for="name">Your Name *</label>
+        <input type="text" id="name" name="name" value="{{ draft.name if draft else '' }}" placeholder="Enter your full name" required>
+
+        <label for="email">Email Address *</label>
+        <input type="email" id="email" name="email" value="{{ draft.email if draft else '' }}" placeholder="you@example.com" required>
+
+        <label for="subject">Subject *</label>
+        <input type="text" id="subject" name="subject" value="{{ draft.subject if draft else '' }}" placeholder="General inquiry, feedback, or request" required>
+
+        <label for="message">Message *</label>
+        <textarea id="message" name="message" rows="6" placeholder="Write your message here..." required>{{ draft.message if draft else '' }}</textarea>
+
+        <label class="checkbox-label">
+            <input type="checkbox" name="consent" required>
+            <span>I consent to NATUREIVOY BLOG processing the details submitted in this form to respond to my inquiry, as described in the <a href="{{ url_for('privacy_policy') }}" class="inline-link">Privacy Policy</a>.</span>
+        </label>
+
+        <div class="form-buttons">
+            <button type="submit" class="btn btn-dark">Send Message →</button>
+        </div>
+    </form>
+
+    <aside class="contact-aside">
+        <h3>Direct &amp; Policy Channels</h3>
+        <p>Messages submitted through this form are stored securely in our site database for review and response.</p>
+        <p>For copyright or takedown concerns, you can also review our <a href="{{ url_for('content_removal') }}" class="inline-link">Content Removal Policy</a>.</p>
+        <p>For data access or deletion requests, please review our <a href="{{ url_for('privacy_policy') }}" class="inline-link">Privacy Policy</a>.</p>
+    </aside>
+
+</section>
+
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}Privacy Policy | NATUREIVOY BLOG{% endblock %}
+
+{% block description %}How NATUREIVOY BLOG handles personal information, consent, retention, and user rights.{% endblock %}
+
+{% block content %}
+
+<section class="page-hero">
+    <div class="container">
+        <p class="eyebrow">LEGAL &amp; DATA PROTECTION</p>
+        <h1>Privacy Policy</h1>
+        <p class="page-subtitle">Last updated: December 12, 2026</p>
+    </div>
+</section>
+
+<section class="container legal-container">
+    <div class="legal-card">
+        <h2>1. Information We Collect</h2>
+        <p>NATUREIVOY BLOG collects only the information necessary to operate and respond to visitors:</p>
+        <ul>
+            <li><strong>Contact Form Submissions:</strong> When you use the Contact page, we collect your name, email address, subject, message text, and submission timestamp.</li>
+            <li><strong>Session &amp; Preference Data:</strong> Essential session cookies support authenticated administration, and browser local storage saves your cookie preference choice.</li>
+        </ul>
+
+        <h2>2. Purpose &amp; Lawful Basis</h2>
+        <p>We process personal data solely to answer inquiries you send us, maintain website security, and honor your privacy preferences. Where consent applies—including under India's Digital Personal Data Protection framework and applicable information technology rules—we ask for clear, affirmative action before processing optional submissions.</p>
+
+        <h2>3. Data Retention &amp; Security</h2>
+        <p>Contact inquiries are retained only as long as reasonably needed to address your message and maintain administrative records, after which they may be deleted. We use access controls, CSRF protection, and session cookie safeguards to protect stored records.</p>
+
+        <h2>4. Your Rights &amp; Grievance Redressal</h2>
+        <p>Subject to applicable law, you may request access to, correction of, or erasure of personal information you submitted through our Contact form, withdraw consent for future processing, or raise a privacy grievance via the <a href="{{ url_for('contact') }}" class="inline-link">Contact page</a>.</p>
+    </div>
+</section>
+
+{% endblock %}

@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+
+{% block title %}{{ category_name }} | NATUREIVOY BLOG{% endblock %}
+
+{% block description %}Explore {{ category_name }} articles and stories on NATUREIVOY BLOG.{% endblock %}
+
+{% block content %}
+
+<section class="page-hero">
+    <div class="container">
+        <p class="eyebrow">CATEGORY SECTION</p>
+        <h1>{{ category_name }}</h1>
+        <p class="page-subtitle">Dedicated stories, updates, and perspectives in {{ category_name }}.</p>
+    </div>
+</section>
+
+<section class="container latest-section">
+
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">CURATED ARCHIVE</p>
+            <h2>{{ category_name }} Articles</h2>
+        </div>
+
+        <span class="post-count">{{ posts|length }} Articles</span>
+    </div>
+
+    <div class="category-list">
+        <a href="{{ url_for('index') }}#latest">All</a>
+        {% for item in categories %}
+        <a href="{{ url_for('category_page', category_slug=item.slug) }}" class="{% if item.slug == category_slug %}active{% endif %}">
+            {{ item.category }}
+        </a>
+        {% endfor %}
+    </div>
+
+    {% if posts %}
+
+    <div class="post-grid">
+
+        {% for post in posts %}
+
+        <article class="post-card">
+
+            <a href="{{ url_for('post_detail', slug=post.slug) }}" class="post-image-link">
+
+                {% if post.image_url %}
+                <img src="{{ post.image_url }}" alt="{{ post.title }}" class="post-image" loading="lazy">
+                {% else %}
+                <div class="image-placeholder">NATUREIVOY</div>
+                {% endif %}
+
+            </a>
+
+            <div class="post-card-content">
+
+                <span class="category-label">{{ post.category }}</span>
+
+                <h3>
+                    <a href="{{ url_for('post_detail', slug=post.slug) }}">
+                        {{ post.title }}
+                    </a>
+                </h3>
+
+                <p>{{ post.excerpt }}</p>
+
+                <a href="{{ url_for('post_detail', slug=post.slug) }}" class="read-link">Read Article ↗</a>
+
+            </div>
+
+        </article>
+
+        {% endfor %}
+
+    </div>
+
+    {% else %}
+
+    <div class="empty-state">
+        <h3>No articles in {{ category_name }} yet.</h3>
+        <p>Check back soon or browse other categories.</p>
+        <a href="{{ url_for('index') }}" class="btn btn-dark">Return Home</a>
+    </div>
+
+    {% endif %}
+
+</section>
+
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}About | NATUREIVOY BLOG{% endblock %}
+
+{% block description %}Learn about NATUREIVOY BLOG, our mission, and our multi-topic editorial focus.{% endblock %}
+
+{% block content %}
+
+<section class="page-hero">
+    <div class="container">
+        <p class="eyebrow">ABOUT THE PUBLICATION</p>
+        <h1>About NATUREIVOY BLOG</h1>
+        <p class="page-subtitle">Thoughtful articles, timely updates, and practical ideas across diverse topics.</p>
+    </div>
+</section>
+
+<section class="container legal-container">
+    <div class="legal-card">
+        <h2>Our Mission</h2>
+        <p>NATUREIVOY BLOG is built as a clean, distraction-free reading space dedicated to sharing clear insights across news, technology, education, science, lifestyle, and everyday growth.</p>
+
+        <h2>Editorial Approach</h2>
+        <p>We prioritize readability, accurate context, and structured explanations over noise and clickbait. Every topic section is organized so readers can explore broad ideas or dive straight into a specific category.</p>
+
+        <h2>Platform &amp; Transparency</h2>
+        <p>This platform is custom-built with Python and Flask, designed with security, privacy transparency, and continuous improvements across each release.</p>
+
+        <div class="page-cta">
+            <a href="{{ url_for('contact') }}" class="btn btn-dark">Get in Touch</a>
+            <a href="{{ url_for('index') }}" class="btn btn-outline">Browse Articles</a>
+        </div>
+    </div>
+</section>
+
+{% endblock %}
