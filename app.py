@@ -1,14 +1,17 @@
 from contextlib import contextmanager
+import csv
 from datetime import datetime, timezone
 from email.utils import format_datetime
 from functools import wraps
 import html
+import io
 import json
 import math
 import os
 import re
 import secrets
 import sqlite3
+import tempfile
 from xml.sax.saxutils import escape
 
 from dotenv import load_dotenv
@@ -16,11 +19,13 @@ from flask import (
     Flask,
     Response,
     abort,
+    after_this_request,
     flash,
     jsonify,
     redirect,
     render_template,
     request,
+    send_file,
     session,
     url_for,
 )
@@ -29,7 +34,7 @@ from werkzeug.utils import secure_filename
 
 load_dotenv()
 
-APP_VERSION = "1.7.0"
+APP_VERSION = "1.8.0"
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 DATABASE = os.path.join(BASE_DIR, "blog.db")
 UPLOAD_FOLDER = os.path.join(BASE_DIR, "static", "uploads")
@@ -86,6 +91,10 @@ def get_db():
 
 def slugify(text):
     return re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")
+
+
+def is_valid_email(value):
+    return bool(re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", (value or "").strip()))
 
 
 def normalize_tags(raw_tags):
@@ -352,6 +361,32 @@ def init_db():
         }
         if "is_read" not in msg_cols:
             db.execute("ALTER TABLE messages ADD COLUMN is_read INTEGER DEFAULT 0")
+
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS comments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                post_id INTEGER NOT NULL,
+                author_name TEXT NOT NULL,
+                author_email TEXT DEFAULT '',
+                body TEXT NOT NULL,
+                status TEXT DEFAULT 'pending',
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE
+            )
+            """
+        )
+
+        db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS subscribers (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                email TEXT UNIQUE NOT NULL,
+                status TEXT DEFAULT 'active',
+                created_at TEXT NOT NULL
+            )
+            """
+        )
 
         count = db.execute("SELECT COUNT(*) FROM posts").fetchone()[0]
 
@@ -696,6 +731,15 @@ def post_detail(slug):
             (post["category"], post["id"]),
         ).fetchall()
 
+        comments = db.execute(
+            """
+            SELECT * FROM comments
+            WHERE post_id = ? AND status = 'approved'
+            ORDER BY created_at ASC
+            """,
+            (post["id"],),
+        ).fetchall()
+
     post_url = url_for("post_detail", slug=post["slug"], _external=True)
     raw_img = (post["image_url"] or "").strip()
     if raw_img.startswith("/"):
@@ -733,11 +777,104 @@ def post_detail(slug):
         "post.html",
         post=post,
         related=related,
+        comments=comments,
         post_url=post_url,
         og_image=og_image,
         article_json_ld=article_json_ld,
         liked_post_ids=session.get("liked_posts", []),
     )
+
+
+@app.route("/post/<slug>/comment", methods=["POST"])
+def add_comment(slug):
+    author_name = " ".join(request.form.get("author_name", "").strip().split())[:80]
+    author_email = request.form.get("author_email", "").strip()[:120]
+    body = request.form.get("body", "").strip()[:1500]
+    honeypot = request.form.get("website", "").strip()
+
+    if honeypot:
+        return redirect(url_for("post_detail", slug=slug) + "#comments")
+
+    with get_db() as db:
+        post = db.execute(
+            "SELECT id, status FROM posts WHERE slug = ?", (slug,)
+        ).fetchone()
+
+        if not post:
+            abort(404)
+
+        if post["status"] != "published" and not session.get("admin"):
+            abort(404)
+
+        if not author_name or not body:
+            flash("Please enter your name and comment before submitting.", "error")
+            return redirect(url_for("post_detail", slug=slug) + "#comments")
+
+        if author_email and not is_valid_email(author_email):
+            flash("Please provide a valid email address or leave it optional.", "error")
+            return redirect(url_for("post_detail", slug=slug) + "#comments")
+
+        initial_status = "approved" if session.get("admin") else "pending"
+
+        db.execute(
+            """
+            INSERT INTO comments
+            (post_id, author_name, author_email, body, status, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                post["id"],
+                author_name,
+                author_email,
+                body,
+                initial_status,
+                datetime.now(timezone.utc).isoformat(),
+            ),
+        )
+
+    if initial_status == "approved":
+        flash("Comment published.", "success")
+    else:
+        flash("Thank you! Your comment is awaiting moderation.", "success")
+
+    return redirect(url_for("post_detail", slug=slug) + "#comments")
+
+
+@app.route("/subscribe", methods=["POST"])
+def subscribe():
+    email = request.form.get("email", "").strip().lower()[:160]
+    next_url = request.referrer or url_for("index")
+
+    if not is_valid_email(email):
+        flash("Please enter a valid email address to subscribe.", "error")
+        return redirect(next_url)
+
+    with get_db() as db:
+        existing = db.execute(
+            "SELECT id, status FROM subscribers WHERE LOWER(email) = LOWER(?)",
+            (email,),
+        ).fetchone()
+
+        if existing:
+            if existing["status"] != "active":
+                db.execute(
+                    "UPDATE subscribers SET status = 'active' WHERE id = ?",
+                    (existing["id"],),
+                )
+                flash("Welcome back! Your dispatch subscription is active again.", "success")
+            else:
+                flash("You are already subscribed to the NATUREIVOY dispatch.", "success")
+        else:
+            db.execute(
+                """
+                INSERT INTO subscribers (email, status, created_at)
+                VALUES (?, 'active', ?)
+                """,
+                (email, datetime.now(timezone.utc).isoformat()),
+            )
+            flash("Subscribed! Thank you for joining the NATUREIVOY dispatch.", "success")
+
+    return redirect(next_url)
 
 
 @app.route("/api/posts/<int:post_id>/like", methods=["POST"])
@@ -1051,17 +1188,136 @@ def admin():
             SELECT * FROM messages ORDER BY created_at DESC
             """
         ).fetchall()
+        comments = db.execute(
+            """
+            SELECT c.*, p.title AS post_title, p.slug AS post_slug
+            FROM comments c
+            JOIN posts p ON p.id = c.post_id
+            ORDER BY CASE WHEN c.status = 'pending' THEN 0 ELSE 1 END,
+                     c.created_at DESC
+            """
+        ).fetchall()
+        subscribers = db.execute(
+            """
+            SELECT * FROM subscribers ORDER BY created_at DESC
+            """
+        ).fetchall()
 
     published_count = sum(1 for p in posts if p["status"] == "published")
     draft_count = sum(1 for p in posts if p["status"] != "published")
+    total_likes = sum(int(p["likes"] or 0) for p in posts)
+    pending_comments = sum(1 for c in comments if c["status"] == "pending")
 
     return render_template(
         "admin.html",
         posts=posts,
         messages=messages,
+        comments=comments,
+        subscribers=subscribers,
         published_count=published_count,
         draft_count=draft_count,
+        total_likes=total_likes,
+        pending_comments=pending_comments,
     )
+
+
+@app.route("/admin/backup", methods=["POST"])
+@admin_required
+def backup_database():
+    fd, temp_path = tempfile.mkstemp(prefix="natureivoy_backup_", suffix=".db")
+    os.close(fd)
+
+    src_conn = sqlite3.connect(DATABASE)
+    dst_conn = sqlite3.connect(temp_path)
+    try:
+        src_conn.backup(dst_conn)
+    finally:
+        dst_conn.close()
+        src_conn.close()
+
+    @after_this_request
+    def cleanup_temp(response):
+        try:
+            os.remove(temp_path)
+        except OSError:
+            pass
+        return response
+
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    return send_file(
+        temp_path,
+        as_attachment=True,
+        download_name=f"natureivoy-blog-{stamp}.db",
+        mimetype="application/octet-stream",
+    )
+
+
+@app.route("/admin/comments/<int:comment_id>/toggle", methods=["POST"])
+@admin_required
+def toggle_comment_status(comment_id):
+    with get_db() as db:
+        row = db.execute(
+            "SELECT status FROM comments WHERE id = ?", (comment_id,)
+        ).fetchone()
+        if not row:
+            abort(404)
+        next_status = "pending" if row["status"] == "approved" else "approved"
+        db.execute(
+            "UPDATE comments SET status = ? WHERE id = ?",
+            (next_status, comment_id),
+        )
+
+    flash(
+        "Comment approved and visible on article."
+        if next_status == "approved"
+        else "Comment hidden from public view.",
+        "success",
+    )
+    return redirect(url_for("admin") + "#comments-admin")
+
+
+@app.route("/admin/comments/<int:comment_id>/delete", methods=["POST"])
+@admin_required
+def delete_comment(comment_id):
+    with get_db() as db:
+        db.execute("DELETE FROM comments WHERE id = ?", (comment_id,))
+
+    flash("Comment deleted.", "success")
+    return redirect(url_for("admin") + "#comments-admin")
+
+
+@app.route("/admin/subscribers/export.csv", methods=["POST"])
+@admin_required
+def export_subscribers_csv():
+    with get_db() as db:
+        rows = db.execute(
+            "SELECT email, status, created_at FROM subscribers ORDER BY created_at DESC"
+        ).fetchall()
+
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(["email", "status", "subscribed_at"])
+    for row in rows:
+        writer.writerow([row["email"], row["status"], row["created_at"]])
+
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
+    return Response(
+        buffer.getvalue(),
+        mimetype="text/csv",
+        headers={
+            "Content-Disposition": f"attachment; filename=natureivoy-subscribers-{stamp}.csv"
+        },
+    )
+
+
+@app.route("/admin/subscribers/<int:subscriber_id>/delete", methods=["POST"])
+@admin_required
+def delete_subscriber(subscriber_id):
+    with get_db() as db:
+        db.execute("DELETE FROM subscribers WHERE id = ?", (subscriber_id,))
+
+    flash("Subscriber removed.", "success")
+    return redirect(url_for("admin") + "#subscribers-admin")
 
 
 @app.route("/admin/messages/<int:message_id>/toggle-read", methods=["POST"])

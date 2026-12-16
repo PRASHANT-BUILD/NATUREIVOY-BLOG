@@ -1020,6 +1020,100 @@ button {
     padding-top: 25px;
 }
 
+.comments-section {
+    max-width: 700px;
+    margin: 48px auto 0;
+    padding-top: 36px;
+    border-top: 1px solid var(--light-gray);
+}
+
+.comments-header h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: 28px;
+    margin-bottom: 18px;
+}
+
+.comment-list {
+    display: grid;
+    gap: 16px;
+    margin-bottom: 32px;
+}
+
+.comment-item {
+    background: var(--soft);
+    border: 1px solid var(--light-gray);
+    padding: 18px 20px;
+}
+
+.comment-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: var(--gray);
+    margin-bottom: 8px;
+}
+
+.comment-meta strong {
+    color: var(--black);
+    font-size: 13px;
+}
+
+.comment-body {
+    font-size: 14px;
+    line-height: 1.75;
+    white-space: pre-line;
+}
+
+.comments-empty {
+    margin-bottom: 24px;
+}
+
+.comment-form {
+    border: 1px solid var(--light-gray);
+    padding: 26px;
+    display: grid;
+    gap: 10px;
+}
+
+.comment-form h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 22px;
+}
+
+.comment-form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+}
+
+.comment-form label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 6px;
+}
+
+.comment-form input:not(.hp-field),
+.comment-form textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid var(--light-gray);
+    outline: none;
+}
+
+.comment-form input:focus,
+.comment-form textarea:focus {
+    border-color: var(--accent);
+}
+
+.hp-field {
+    position: absolute;
+    left: -9999px;
+    opacity: 0;
+    pointer-events: none;
+}
+
 .legal-container {
     max-width: 860px;
 }
@@ -1198,6 +1292,7 @@ button {
 
 .admin-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 10px;
     align-items: center;
 }
@@ -1212,7 +1307,7 @@ button {
 .stat-card {
     background: var(--soft);
     padding: 20px;
-    min-width: 180px;
+    min-width: 150px;
 }
 
 .stat-card span {
@@ -1485,6 +1580,10 @@ button {
     gap: 40px;
 }
 
+.footer-brand {
+    max-width: 360px;
+}
+
 .footer-logo {
     font-weight: 800;
     letter-spacing: 1px;
@@ -1494,6 +1593,33 @@ button {
     color: #aaa;
     font-size: 13px;
     margin-top: 12px;
+}
+
+.newsletter-form {
+    display: flex;
+    margin-top: 18px;
+    border: 1px solid #383838;
+    background: #222;
+}
+
+.newsletter-form input {
+    flex: 1;
+    min-width: 0;
+    padding: 11px 12px;
+    border: none;
+    background: transparent;
+    color: #fff;
+    font-size: 13px;
+    outline: none;
+}
+
+.newsletter-form button {
+    padding: 0 18px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    font-size: 12px;
+    font-weight: 700;
 }
 
 .footer-links {
@@ -1677,8 +1803,12 @@ button {
         font-size: 27px;
     }
 
-    .legal-card, .editor-form, .login-card {
+    .legal-card, .editor-form, .login-card, .comment-form {
         padding: 24px;
+    }
+
+    .comment-form-row {
+        grid-template-columns: 1fr;
     }
 
     .admin-header,

@@ -2,6 +2,13 @@
 
 All notable changes to **NATUREIVOY BLOG** are documented in this file.
 
+## [1.8.0] - 2026-12-16
+
+### Added
+- Moderated reader comments (`comments` table with `ON DELETE CASCADE`, reader comment form on `templates/post.html` with spam honeypot, and Approve/Hide/Delete moderation queue in `templates/admin.html`).
+- Dispatch newsletter subscriptions (`subscribers` table, footer signup form in `templates/base.html`, duplicate email handling, and CSV export/removal in `/admin`).
+- Dashboard metrics for Total Likes, Pending Comments, and Subscribers alongside one-click SQLite database backup (`POST /admin/backup`).
+
 ## [1.7.0] - 2026-12-16
 
 ### Added

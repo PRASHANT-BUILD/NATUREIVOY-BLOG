@@ -10,13 +10,20 @@
         <div>
             <p class="eyebrow">CONTROL PANEL</p>
             <h1>Dashboard</h1>
-            <p>Manage your articles, drafts, and visitor messages.</p>
+            <p>Manage your articles, drafts, comments, subscribers, and visitor messages.</p>
         </div>
 
         <div class="admin-actions">
             <a href="{{ url_for('new_post') }}" class="btn btn-dark">
                 + New Article
             </a>
+
+            <form method="POST" action="{{ url_for('backup_database') }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <button class="btn btn-outline" type="submit">
+                    Backup DB
+                </button>
+            </form>
 
             <form method="POST" action="{{ url_for('logout') }}">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
@@ -41,6 +48,18 @@
             <strong>{{ draft_count }}</strong>
         </div>
         <div class="stat-card">
+            <span>Total Likes</span>
+            <strong>{{ total_likes }}</strong>
+        </div>
+        <div class="stat-card">
+            <span>Pending Comments</span>
+            <strong>{{ pending_comments }}</strong>
+        </div>
+        <div class="stat-card">
+            <span>Subscribers</span>
+            <strong>{{ subscribers|length }}</strong>
+        </div>
+        <div class="stat-card">
             <span>Messages</span>
             <strong>{{ messages|length }}</strong>
         </div>
@@ -54,6 +73,7 @@
                     <th>Article</th>
                     <th>Category</th>
                     <th>Status</th>
+                    <th>Likes</th>
                     <th>Featured</th>
                     <th>Actions</th>
                 </tr>
@@ -65,6 +85,9 @@
                 <tr>
                     <td>
                         <strong>{{ post.title }}</strong>
+                        {% if post.series %}
+                        <br><span class="muted-small">Series: {{ post.series }}</span>
+                        {% endif %}
                     </td>
 
                     <td>{{ post.category }}</td>
@@ -76,6 +99,8 @@
                             <span class="muted-small">Published</span>
                         {% endif %}
                     </td>
+
+                    <td>{{ post.likes or 0 }}</td>
 
                     <td>
                         {% if post.featured %}
@@ -110,6 +135,120 @@
             </tbody>
         </table>
 
+    </div>
+
+    <div class="inbox-section" id="comments-admin">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">MODERATION QUEUE</p>
+                <h2>Article Comments</h2>
+            </div>
+        </div>
+
+        {% if comments %}
+        <div class="admin-table-wrapper">
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th>Status</th>
+                        <th>Reader</th>
+                        <th>Article</th>
+                        <th>Comment</th>
+                        <th>Date</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for comment in comments %}
+                    <tr>
+                        <td>
+                            {% if comment.status == 'approved' %}
+                            <span class="muted-small">Approved</span>
+                            {% else %}
+                            <strong>Pending</strong>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <strong>{{ comment.author_name }}</strong>
+                            {% if comment.author_email %}
+                            <br><span class="muted-small">{{ comment.author_email }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{{ url_for('post_detail', slug=comment.post_slug) }}#comments" class="inline-link" target="_blank">
+                                {{ comment.post_title }}
+                            </a>
+                        </td>
+                        <td class="message-cell">{{ comment.body }}</td>
+                        <td>{{ comment.created_at[:10] }}</td>
+                        <td class="table-actions">
+                            <form method="POST" action="{{ url_for('toggle_comment_status', comment_id=comment.id) }}">
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-outline cookie-btn">
+                                    {% if comment.status == 'approved' %}Hide{% else %}Approve{% endif %}
+                                </button>
+                            </form>
+                            <form method="POST" action="{{ url_for('delete_comment', comment_id=comment.id) }}" onsubmit="return confirm('Delete this comment?')">
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="delete-link">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="empty-inbox">No reader comments yet.</p>
+        {% endif %}
+    </div>
+
+    <div class="inbox-section" id="subscribers-admin">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">AUDIENCE LIST</p>
+                <h2>Dispatch Subscribers</h2>
+            </div>
+
+            {% if subscribers %}
+            <form method="POST" action="{{ url_for('export_subscribers_csv') }}">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-outline cookie-btn">Export CSV</button>
+            </form>
+            {% endif %}
+        </div>
+
+        {% if subscribers %}
+        <div class="admin-table-wrapper">
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th>Email</th>
+                        <th>Status</th>
+                        <th>Joined</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for sub in subscribers %}
+                    <tr>
+                        <td><strong>{{ sub.email }}</strong></td>
+                        <td><span class="muted-small">{{ sub.status|capitalize }}</span></td>
+                        <td>{{ sub.created_at[:10] }}</td>
+                        <td class="table-actions">
+                            <form method="POST" action="{{ url_for('delete_subscriber', subscriber_id=sub.id) }}" onsubmit="return confirm('Remove this subscriber?')">
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="delete-link">Remove</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="empty-inbox">No dispatch subscribers yet.</p>
+        {% endif %}
     </div>
 
     <div class="inbox-section">
