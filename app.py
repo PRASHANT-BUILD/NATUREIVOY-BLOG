@@ -12,6 +12,7 @@ import re
 import secrets
 import sqlite3
 import tempfile
+import time
 from xml.sax.saxutils import escape
 
 from dotenv import load_dotenv
@@ -30,13 +31,17 @@ from flask import (
     url_for,
 )
 from markupsafe import Markup
+from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.utils import secure_filename
 
 load_dotenv()
 
-APP_VERSION = "1.8.0"
+APP_VERSION = "2.0.0"
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
-DATABASE = os.path.join(BASE_DIR, "blog.db")
+DATA_DIR = os.path.abspath(os.getenv("DATA_DIR", BASE_DIR))
+os.makedirs(DATA_DIR, exist_ok=True)
+
+DATABASE = os.path.join(DATA_DIR, "blog.db")
 UPLOAD_FOLDER = os.path.join(BASE_DIR, "static", "uploads")
 ALLOWED_IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
@@ -48,9 +53,14 @@ DEFAULT_SERIES_NAME = "Weekend Reading Stack"
 DEFAULT_SERIES_SLUG = "weekend-reading-stack"
 POSTS_PER_PAGE = 9
 
+MAX_LOGIN_ATTEMPTS = 5
+LOGIN_LOCKOUT_SECONDS = 300
+_FAILED_LOGINS = {}
+
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
 secret_key = os.getenv("SECRET_KEY")
 admin_username_env = os.getenv("ADMIN_USERNAME")
@@ -74,11 +84,43 @@ app.config["SESSION_COOKIE_SECURE"] = (
 )
 
 
+def _client_ip():
+    return request.remote_addr or "unknown"
+
+
+def _is_login_locked(ip_addr):
+    entry = _FAILED_LOGINS.get(ip_addr)
+    if not entry:
+        return False
+    attempts, locked_until = entry
+    if locked_until and time.time() < locked_until:
+        return True
+    if locked_until and time.time() >= locked_until:
+        _FAILED_LOGINS.pop(ip_addr, None)
+    return False
+
+
+def _record_failed_login(ip_addr):
+    attempts, _ = _FAILED_LOGINS.get(ip_addr, (0, 0.0))
+    attempts += 1
+    locked_until = (
+        time.time() + LOGIN_LOCKOUT_SECONDS
+        if attempts >= MAX_LOGIN_ATTEMPTS
+        else 0.0
+    )
+    _FAILED_LOGINS[ip_addr] = (attempts, locked_until)
+
+
+def _clear_failed_logins(ip_addr):
+    _FAILED_LOGINS.pop(ip_addr, None)
+
+
 @contextmanager
 def get_db():
-    conn = sqlite3.connect(DATABASE)
+    conn = sqlite3.connect(DATABASE, timeout=15)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA journal_mode = WAL")
     try:
         yield conn
         conn.commit()
@@ -501,6 +543,17 @@ def protect_forms():
             abort(400, description="Invalid form security token.")
 
 
+@app.after_request
+def apply_security_headers(response):
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault(
+        "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+    )
+    return response
+
+
 def admin_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
@@ -524,6 +577,13 @@ def global_data():
         "default_series_name": DEFAULT_SERIES_NAME,
         "default_series_slug": DEFAULT_SERIES_SLUG,
     }
+
+
+@app.route("/healthz")
+def healthz():
+    with get_db() as db:
+        db.execute("SELECT 1").fetchone()
+    return jsonify({"status": "ok", "version": APP_VERSION})
 
 
 @app.route("/")
@@ -1150,17 +1210,24 @@ def login():
         return redirect(url_for("admin"))
 
     if request.method == "POST":
+        ip_addr = _client_ip()
+        if _is_login_locked(ip_addr):
+            flash("Too many failed login attempts. Please wait 5 minutes and try again.", "error")
+            return render_template("login.html"), 429
+
         username = request.form.get("username", "")
         password = request.form.get("password", "")
 
         if secrets.compare_digest(username, ADMIN_USERNAME) and secrets.compare_digest(
             password, ADMIN_PASSWORD
         ):
+            _clear_failed_logins(ip_addr)
             session.clear()
             session["admin"] = True
             flash("Welcome to your dashboard!", "success")
             return redirect(url_for("admin"))
 
+        _record_failed_login(ip_addr)
         flash("Invalid username or password.", "error")
 
     return render_template("login.html")
@@ -1510,4 +1577,6 @@ def file_too_large(error):
 init_db()
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    debug_mode = os.getenv("FLASK_DEBUG", "").lower() in ("1", "true", "yes")
+    port = int(os.getenv("PORT", "5000"))
+    app.run(host="0.0.0.0", port=port, debug=debug_mode)

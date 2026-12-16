@@ -2,6 +2,13 @@
 
 All notable changes to **NATUREIVOY BLOG** are documented in this file.
 
+## [2.0.0] - 2026-12-16
+
+### Added
+- Production WSGI support (`gunicorn` and `waitress` in `requirements.txt` and `Procfile`) with `ProxyFix` middleware for HTTPS reverse-proxy deployments.
+- Security response headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`), login brute-force cooldown throttling, `/healthz` health check endpoint, SQLite WAL mode, and configurable `DATA_DIR` storage path.
+- `.env.example` configuration template and environment-controlled `FLASK_DEBUG` startup flag.
+
 ## [1.8.0] - 2026-12-16
 
 ### Added
