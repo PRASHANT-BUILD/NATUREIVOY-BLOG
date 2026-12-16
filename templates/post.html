@@ -77,6 +77,17 @@
 
             <button
                 type="button"
+                class="bookmark-btn article-bookmark-btn"
+                data-bookmark-btn
+                data-post-slug="{{ post.slug }}"
+                aria-pressed="false"
+                aria-label="Bookmark this article"
+            >
+                Save
+            </button>
+
+            <button
+                type="button"
                 class="btn btn-outline toolbar-btn"
                 id="copyLinkBtn"
                 data-share-url="{{ post_url }}"
@@ -111,6 +122,30 @@
     <div class="article-body" id="articleBody">
         {{ render_markdown(post.content) }}
     </div>
+
+    <button
+        type="button"
+        class="quote-share-tooltip"
+        id="quoteShareTooltip"
+        data-share-url="{{ post_url }}"
+        data-share-title="{{ post.title }}"
+        hidden
+    >
+        Share Quote ↗
+    </button>
+
+    <aside class="author-bio-card" aria-label="About the author">
+        <div>
+            <p class="eyebrow">WRITTEN BY</p>
+            <h3>{{ post.author or author_bio_name }}</h3>
+            <p>{{ author_bio_text }}</p>
+        </div>
+        <div class="author-social-links">
+            <a href="{{ author_social_github }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline toolbar-btn">GitHub</a>
+            <a href="{{ author_social_x }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline toolbar-btn">X / Twitter</a>
+            <a href="{{ author_social_linkedin }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline toolbar-btn">LinkedIn</a>
+        </div>
+    </aside>
 
     <div class="article-bottom">
         <a href="{{ url_for('index') }}" class="read-link">

@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Saved Reading List | NATUREIVOY BLOGS{% endblock %}
+
+{% block description %}Your bookmarked essays on NATUREIVOY BLOGS.{% endblock %}
+
+{% block content %}
+
+<section class="page-hero">
+    <div class="container">
+        <p class="eyebrow">READING LIST</p>
+        <h1>Saved Articles</h1>
+        <p class="page-subtitle">
+            Articles you bookmarked in this browser to read anytime.
+        </p>
+    </div>
+</section>
+
+<section class="container latest-section">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">YOUR BOOKMARKS</p>
+            <h2>Saved for Later</h2>
+        </div>
+        <span class="post-count" id="savedCountLabel">0 Articles</span>
+    </div>
+
+    <div class="post-grid" id="savedPostsGrid">
+        {% for post in all_posts %}
+        <article class="post-card tilt-card is-revealed" data-tilt data-saved-slug="{{ post.slug }}" style="display: none;">
+            <a href="{{ url_for('post_detail', slug=post.slug) }}" class="post-image-link media-reveal-wrap is-loading">
+                {% if post.image_url %}
+                <img src="{{ post.image_url }}" alt="{{ post.title }}" class="post-image" loading="lazy">
+                {% else %}
+                <div class="image-placeholder organic-shimmer">NATUREIVOY</div>
+                {% endif %}
+            </a>
+
+            <div class="post-card-content">
+                <a href="{{ url_for('category_page', category_slug=slugify(post.category) or 'general') }}" class="category-label">{{ post.category }}</a>
+                <h3>
+                    <a href="{{ url_for('post_detail', slug=post.slug) }}">{{ post.title }}</a>
+                </h3>
+                <p>{{ post.excerpt }}</p>
+
+                <div class="card-action-row">
+                    <a href="{{ url_for('post_detail', slug=post.slug) }}" class="read-link learn-more-link">
+                        <span>Read Article</span>
+                        <span class="learn-more-arrow" aria-hidden="true">↗</span>
+                    </a>
+                    <button
+                        type="button"
+                        class="bookmark-btn is-bookmarked"
+                        data-bookmark-btn
+                        data-post-slug="{{ post.slug }}"
+                        aria-pressed="true"
+                        aria-label="Remove {{ post.title }} from saved"
+                    >
+                        Saved
+                    </button>
+                </div>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+
+    <div class="empty-state" id="savedEmptyState">
+        <h3>No saved articles yet.</h3>
+        <p>Click <strong>Save</strong> on any article card or reader page to build your reading list.</p>
+        <a href="{{ url_for('index') }}" class="btn btn-dark">Browse Latest Articles</a>
+    </div>
+</section>
+
+{% endblock %}

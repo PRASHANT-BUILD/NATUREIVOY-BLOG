@@ -8,6 +8,7 @@ const essentialOnlyCookies = document.getElementById("essentialOnlyCookies");
 const searchForm = document.getElementById("searchForm");
 const searchInput = document.getElementById("searchInput");
 const searchClearBtn = document.getElementById("searchClearBtn");
+const searchSuggestions = document.getElementById("searchSuggestions");
 const confettiCanvas = document.getElementById("confettiCanvas");
 const toastStack = document.querySelector(".toast-stack");
 const readingProgressBar = document.getElementById("readingProgressBar");
@@ -16,9 +17,15 @@ const articleToc = document.getElementById("articleToc");
 const articleTocList = document.getElementById("articleTocList");
 const copyLinkBtn = document.getElementById("copyLinkBtn");
 const sharePostBtn = document.getElementById("sharePostBtn");
+const quoteShareTooltip = document.getElementById("quoteShareTooltip");
+const mdWriteTab = document.getElementById("mdWriteTab");
+const mdPreviewTab = document.getElementById("mdPreviewTab");
+const contentTextarea = document.getElementById("content");
+const mdLivePreview = document.getElementById("mdLivePreview");
 const avatarGroup = document.querySelector(".avatar-group");
 const cardStack = document.querySelector(".card-stack");
 const COOKIE_STORAGE_KEY = "natureivoy_cookie_consent";
+const SAVED_POSTS_STORAGE_KEY = "natureivoy_saved_posts_v1";
 const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const getCsrfToken = () => {
@@ -94,46 +101,6 @@ if (cookieBanner) {
     }
 }
 
-const syncSearchClear = () => {
-    if (!searchInput || !searchClearBtn) {
-        return;
-    }
-    searchClearBtn.classList.remove("is-dissolving");
-    searchClearBtn.classList.toggle("is-visible", searchInput.value.trim().length > 0);
-};
-
-if (searchInput && searchClearBtn) {
-    syncSearchClear();
-    searchInput.addEventListener("input", syncSearchClear);
-    searchClearBtn.addEventListener("click", () => {
-        if (!searchInput.value) {
-            return;
-        }
-        if (prefersReducedMotion) {
-            searchInput.value = "";
-            syncSearchClear();
-            searchInput.focus();
-            return;
-        }
-        searchClearBtn.classList.add("is-dissolving");
-        window.setTimeout(() => {
-            searchInput.value = "";
-            syncSearchClear();
-            searchInput.focus();
-        }, 220);
-    });
-}
-
-if (searchForm && searchInput) {
-    searchForm.addEventListener("submit", (event) => {
-        if (!searchInput.value.trim()) {
-            event.preventDefault();
-            shakeElement(searchForm);
-            searchInput.focus();
-        }
-    });
-}
-
 const closeToast = (toastEl) => {
     if (!toastEl || toastEl.dataset.closing === "true") {
         return;
@@ -200,6 +167,174 @@ const showToast = (message, kind = "success") => {
 document.querySelectorAll("[data-toast]").forEach((toastEl) => {
     bindToastLifecycle(toastEl);
 });
+
+// Search Autocomplete + Dissolve Clear
+const hideSuggestions = () => {
+    if (!searchSuggestions) return;
+    searchSuggestions.hidden = true;
+    searchSuggestions.innerHTML = "";
+};
+
+const renderSuggestions = (items) => {
+    if (!searchSuggestions) return;
+    searchSuggestions.innerHTML = "";
+    if (!items || !items.length) {
+        hideSuggestions();
+        return;
+    }
+
+    items.forEach((item) => {
+        const link = document.createElement("a");
+        link.href = item.url;
+        link.className = "search-suggestion-item";
+        link.setAttribute("role", "option");
+
+        const titleEl = document.createElement("strong");
+        titleEl.textContent = item.title;
+
+        const metaEl = document.createElement("span");
+        metaEl.textContent = item.category;
+
+        link.append(titleEl, metaEl);
+        searchSuggestions.appendChild(link);
+    });
+    searchSuggestions.hidden = false;
+};
+
+let searchDebounceTimer = null;
+const syncSearchClear = () => {
+    if (!searchInput || !searchClearBtn) {
+        return;
+    }
+    searchClearBtn.classList.remove("is-dissolving");
+    searchClearBtn.classList.toggle("is-visible", searchInput.value.trim().length > 0);
+};
+
+if (searchInput && searchClearBtn) {
+    syncSearchClear();
+    searchInput.addEventListener("input", () => {
+        syncSearchClear();
+        const q = searchInput.value.trim();
+        window.clearTimeout(searchDebounceTimer);
+        if (q.length < 2) {
+            hideSuggestions();
+            return;
+        }
+        searchDebounceTimer = window.setTimeout(async () => {
+            try {
+                const resp = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+                if (!resp.ok) return;
+                const data = await resp.json();
+                renderSuggestions(data.results || []);
+            } catch (_err) {
+                hideSuggestions();
+            }
+        }, 160);
+    });
+
+    searchClearBtn.addEventListener("click", () => {
+        hideSuggestions();
+        if (!searchInput.value) {
+            return;
+        }
+        if (prefersReducedMotion) {
+            searchInput.value = "";
+            syncSearchClear();
+            searchInput.focus();
+            return;
+        }
+        searchClearBtn.classList.add("is-dissolving");
+        window.setTimeout(() => {
+            searchInput.value = "";
+            syncSearchClear();
+            searchInput.focus();
+        }, 220);
+    });
+
+    document.addEventListener("click", (e) => {
+        if (searchSuggestions && !searchSuggestions.contains(e.target) && e.target !== searchInput) {
+            hideSuggestions();
+        }
+    });
+}
+
+if (searchForm && searchInput) {
+    searchForm.addEventListener("submit", (event) => {
+        if (!searchInput.value.trim()) {
+            event.preventDefault();
+            shakeElement(searchForm);
+            searchInput.focus();
+        }
+    });
+}
+
+// Bookmarks (localStorage + /saved page)
+const readSavedSlugs = () => {
+    try {
+        const raw = window.localStorage.getItem(SAVED_POSTS_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed.filter((s) => typeof s === "string") : [];
+    } catch (_err) {
+        return [];
+    }
+};
+
+const writeSavedSlugs = (slugs) => {
+    try {
+        window.localStorage.setItem(SAVED_POSTS_STORAGE_KEY, JSON.stringify(Array.from(new Set(slugs))));
+    } catch (_err) {
+    }
+};
+
+const refreshBookmarksUi = () => {
+    const savedSet = new Set(readSavedSlugs());
+    document.querySelectorAll("[data-bookmark-btn]").forEach((btn) => {
+        const slug = btn.dataset.postSlug;
+        const active = Boolean(slug && savedSet.has(slug));
+        btn.classList.toggle("is-bookmarked", active);
+        btn.setAttribute("aria-pressed", String(active));
+        btn.textContent = active ? "Saved" : "Save";
+    });
+
+    const savedGrid = document.getElementById("savedPostsGrid");
+    const savedEmpty = document.getElementById("savedEmptyState");
+    const savedCountLabel = document.getElementById("savedCountLabel");
+
+    if (savedGrid) {
+        const cards = Array.from(savedGrid.querySelectorAll("[data-saved-slug]"));
+        let visibleCount = 0;
+        cards.forEach((card) => {
+            const match = savedSet.has(card.dataset.savedSlug || "");
+            card.style.display = match ? "" : "none";
+            if (match) visibleCount += 1;
+        });
+
+        if (savedCountLabel) {
+            savedCountLabel.textContent = `${visibleCount} ${visibleCount === 1 ? "Article" : "Articles"}`;
+        }
+        if (savedEmpty) {
+            savedEmpty.style.display = visibleCount === 0 ? "" : "none";
+        }
+    }
+};
+
+document.querySelectorAll("[data-bookmark-btn]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+        const slug = btn.dataset.postSlug;
+        if (!slug) return;
+        const current = readSavedSlugs();
+        const exists = current.includes(slug);
+        const next = exists ? current.filter((item) => item !== slug) : [slug, ...current];
+        writeSavedSlugs(next);
+        refreshBookmarksUi();
+        showToast(
+            exists ? "Removed from your Saved reading list." : "Saved to your reading list!",
+            "success"
+        );
+    });
+});
+
+refreshBookmarksUi();
 
 document.querySelectorAll("[data-text-reveal]").forEach((el) => {
     requestAnimationFrame(() => {
@@ -589,6 +724,120 @@ if (sharePostBtn) {
         } catch (err) {
             showToast("Unable to share link.", "error");
         }
+    });
+}
+
+// Highlight-to-Share Quote Tooltip
+let selectedQuoteText = "";
+if (articleBody && quoteShareTooltip) {
+    const updateQuoteTooltip = () => {
+        const sel = window.getSelection();
+        const raw = sel ? sel.toString().trim() : "";
+        if (!raw || raw.length < 8 || raw.length > 360 || !sel.rangeCount) {
+            selectedQuoteText = "";
+            quoteShareTooltip.hidden = true;
+            return;
+        }
+        const range = sel.getRangeAt(0);
+        if (!articleBody.contains(range.commonAncestorContainer)) {
+            selectedQuoteText = "";
+            quoteShareTooltip.hidden = true;
+            return;
+        }
+        const rect = range.getBoundingClientRect();
+        selectedQuoteText = raw;
+        quoteShareTooltip.style.top = `${Math.max(92, rect.top + window.scrollY - 46)}px`;
+        quoteShareTooltip.style.left = `${Math.min(
+            window.innerWidth - 150,
+            Math.max(16, rect.left + rect.width / 2 - 58)
+        )}px`;
+        quoteShareTooltip.hidden = false;
+    };
+
+    document.addEventListener("selectionchange", () => {
+        window.setTimeout(updateQuoteTooltip, 20);
+    });
+
+    quoteShareTooltip.addEventListener("click", async () => {
+        if (!selectedQuoteText) return;
+        const url = quoteShareTooltip.dataset.shareUrl || window.location.href;
+        const title = quoteShareTooltip.dataset.shareTitle || document.title;
+        const formatted = `"${selectedQuoteText}" — ${title} (${url})`;
+
+        if (navigator.share) {
+            try {
+                await navigator.share({ title, text: formatted, url });
+                quoteShareTooltip.hidden = true;
+                return;
+            } catch (err) {
+                if (err && err.name === "AbortError") return;
+            }
+        }
+
+        const copied = await copyTextToClipboard(formatted);
+        showToast(copied ? "Quote & link copied!" : "Could not copy quote.", copied ? "success" : "error");
+        quoteShareTooltip.hidden = true;
+    });
+}
+
+// Markdown Live Preview in post_form.html
+const escapeHtmlSimple = (str) =>
+    str
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+const formatInlineSimple = (escaped) =>
+    escaped
+        .replace(/`([^`\n]+)`/g, "<code>$1</code>")
+        .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+        .replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
+
+const buildSimpleMarkdownHtml = (rawText) => {
+    const norm = (rawText || "").replace(/\r\n/g, "\n").trim();
+    if (!norm) return "<p class='muted-small'>Nothing to preview yet.</p>";
+    return norm
+        .split(/\n{2,}/)
+        .map((block) => {
+            const lines = block.split("\n").map((l) => l.trim()).filter(Boolean);
+            if (!lines.length) return "";
+            if (lines.length === 1 && /^(#{1,3})\s+/.test(lines[0])) {
+                const m = lines[0].match(/^(#{1,3})\s+(.*)$/);
+                const tag = `h${m[1].length + 1}`;
+                return `<${tag}>${formatInlineSimple(escapeHtmlSimple(m[2]))}</${tag}>`;
+            }
+            if (lines.every((l) => l.startsWith(">"))) {
+                const q = lines.map((l) => formatInlineSimple(escapeHtmlSimple(l.replace(/^>\s?/, "")))).join("<br>");
+                return `<blockquote><p>${q}</p></blockquote>`;
+            }
+            if (lines.every((l) => /^[-*+]\s+/.test(l))) {
+                const items = lines.map((l) => `<li>${formatInlineSimple(escapeHtmlSimple(l.replace(/^[-*+]\s+/, "")))}</li>`).join("");
+                return `<ul>${items}</ul>`;
+            }
+            return `<p>${lines.map((l) => formatInlineSimple(escapeHtmlSimple(l))).join("<br>")}</p>`;
+        })
+        .join("\n");
+};
+
+if (mdWriteTab && mdPreviewTab && contentTextarea && mdLivePreview) {
+    mdWriteTab.addEventListener("click", () => {
+        mdWriteTab.classList.remove("btn-outline");
+        mdWriteTab.classList.add("btn-dark");
+        mdPreviewTab.classList.remove("btn-dark");
+        mdPreviewTab.classList.add("btn-outline");
+        contentTextarea.hidden = false;
+        mdLivePreview.hidden = true;
+    });
+
+    mdPreviewTab.addEventListener("click", () => {
+        mdPreviewTab.classList.remove("btn-outline");
+        mdPreviewTab.classList.add("btn-dark");
+        mdWriteTab.classList.remove("btn-dark");
+        mdWriteTab.classList.add("btn-outline");
+        mdLivePreview.innerHTML = buildSimpleMarkdownHtml(contentTextarea.value);
+        contentTextarea.hidden = true;
+        mdLivePreview.hidden = false;
     });
 }
 

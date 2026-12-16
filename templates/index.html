@@ -35,18 +35,22 @@
 </section>
 
 <section class="search-section">
-    <form action="{{ url_for('index') }}" method="GET" class="search-form" id="searchForm">
-        <input
-            type="search"
-            id="searchInput"
-            name="q"
-            value="{{ search }}"
-            placeholder="Search articles, ideas and topics..."
-            aria-label="Search articles"
-        >
-        <button type="button" class="input-clear-btn {% if search %}is-visible{% endif %}" id="searchClearBtn" aria-label="Clear search">×</button>
-        <button type="submit">Search</button>
-    </form>
+    <div class="search-autocomplete-wrap">
+        <form action="{{ url_for('index') }}" method="GET" class="search-form" id="searchForm">
+            <input
+                type="search"
+                id="searchInput"
+                name="q"
+                value="{{ search }}"
+                placeholder="Search articles, ideas and topics..."
+                aria-label="Search articles"
+                autocomplete="off"
+            >
+            <button type="button" class="input-clear-btn {% if search %}is-visible{% endif %}" id="searchClearBtn" aria-label="Clear search">×</button>
+            <button type="submit">Search</button>
+        </form>
+        <div class="search-suggestions" id="searchSuggestions" role="listbox" aria-label="Search suggestions" hidden></div>
+    </div>
 </section>
 
 {% if featured and not search and not selected_category and page == 1 %}
@@ -91,17 +95,29 @@
                     <span>Read Full Article</span>
                     <span class="learn-more-arrow" aria-hidden="true">↗</span>
                 </a>
-                <button
-                    type="button"
-                    class="like-btn like-btn-3d {% if featured.id in liked_post_ids %}is-liked{% endif %}"
-                    data-like-btn
-                    data-post-id="{{ featured.id }}"
-                    aria-pressed="{{ 'true' if featured.id in liked_post_ids else 'false' }}"
-                    aria-label="Like featured article"
-                >
-                    <span class="like-icon" aria-hidden="true">{{ '♥' if featured.id in liked_post_ids else '♡' }}</span>
-                    <span class="like-count number-pop" data-like-count>{{ featured.likes or 0 }}</span>
-                </button>
+                <div class="card-action-group">
+                    <button
+                        type="button"
+                        class="bookmark-btn"
+                        data-bookmark-btn
+                        data-post-slug="{{ featured.slug }}"
+                        aria-pressed="false"
+                        aria-label="Bookmark featured article"
+                    >
+                        Save
+                    </button>
+                    <button
+                        type="button"
+                        class="like-btn like-btn-3d {% if featured.id in liked_post_ids %}is-liked{% endif %}"
+                        data-like-btn
+                        data-post-id="{{ featured.id }}"
+                        aria-pressed="{{ 'true' if featured.id in liked_post_ids else 'false' }}"
+                        aria-label="Like featured article"
+                    >
+                        <span class="like-icon" aria-hidden="true">{{ '♥' if featured.id in liked_post_ids else '♡' }}</span>
+                        <span class="like-count number-pop" data-like-count>{{ featured.likes or 0 }}</span>
+                    </button>
+                </div>
             </div>
         </div>
     </article>
@@ -188,17 +204,29 @@
                         <span>Read Article</span>
                         <span class="learn-more-arrow" aria-hidden="true">↗</span>
                     </a>
-                    <button
-                        type="button"
-                        class="like-btn like-btn-3d {% if post.id in liked_post_ids %}is-liked{% endif %}"
-                        data-like-btn
-                        data-post-id="{{ post.id }}"
-                        aria-pressed="{{ 'true' if post.id in liked_post_ids else 'false' }}"
-                        aria-label="Like {{ post.title }}"
-                    >
-                        <span class="like-icon" aria-hidden="true">{{ '♥' if post.id in liked_post_ids else '♡' }}</span>
-                        <span class="like-count number-pop" data-like-count>{{ post.likes or 0 }}</span>
-                    </button>
+                    <div class="card-action-group">
+                        <button
+                            type="button"
+                            class="bookmark-btn"
+                            data-bookmark-btn
+                            data-post-slug="{{ post.slug }}"
+                            aria-pressed="false"
+                            aria-label="Bookmark {{ post.title }}"
+                        >
+                            Save
+                        </button>
+                        <button
+                            type="button"
+                            class="like-btn like-btn-3d {% if post.id in liked_post_ids %}is-liked{% endif %}"
+                            data-like-btn
+                            data-post-id="{{ post.id }}"
+                            aria-pressed="{{ 'true' if post.id in liked_post_ids else 'false' }}"
+                            aria-label="Like {{ post.title }}"
+                        >
+                            <span class="like-icon" aria-hidden="true">{{ '♥' if post.id in liked_post_ids else '♡' }}</span>
+                            <span class="like-count number-pop" data-like-count>{{ post.likes or 0 }}</span>
+                        </button>
+                    </div>
                 </div>
 
             </div>

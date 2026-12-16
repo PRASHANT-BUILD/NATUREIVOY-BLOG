@@ -53,6 +53,7 @@
                     {% endfor %}
                 </div>
             </div>
+            <a href="{{ url_for('saved_page') }}">Saved</a>
             <a href="{{ url_for('about') }}">About</a>
             <a href="{{ url_for('contact') }}">Contact</a>
             {% if session.get('admin') %}
@@ -114,6 +115,7 @@
             <div class="footer-column">
                 <strong>Explore</strong>
                 <a href="{{ url_for('index') }}">Home</a>
+                <a href="{{ url_for('saved_page') }}">Saved Articles</a>
                 <a href="{{ url_for('series_page', series_slug=default_series_slug) }}">{{ default_series_name }}</a>
                 <a href="{{ url_for('about') }}">About</a>
                 <a href="{{ url_for('contact') }}">Contact</a>

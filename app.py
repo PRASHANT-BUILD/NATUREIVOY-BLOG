@@ -3,6 +3,8 @@ import csv
 from datetime import datetime, timezone
 from email.utils import format_datetime
 from functools import wraps
+import hashlib
+import hmac
 import html
 import io
 import json
@@ -13,6 +15,7 @@ import secrets
 import sqlite3
 import tempfile
 import time
+from typing import Any
 from xml.sax.saxutils import escape
 
 from dotenv import load_dotenv
@@ -34,6 +37,22 @@ from markupsafe import Markup
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.utils import secure_filename
 
+Image: Any = None
+ImageDraw: Any = None
+ImageFont: Any = None
+ImageOps: Any = None
+
+try:
+    from PIL import Image as _Image, ImageDraw as _ImageDraw, ImageFont as _ImageFont, ImageOps as _ImageOps
+
+    Image = _Image
+    ImageDraw = _ImageDraw
+    ImageFont = _ImageFont
+    ImageOps = _ImageOps
+    HAS_PIL = True
+except ImportError:
+    HAS_PIL = False
+
 load_dotenv()
 
 APP_VERSION = "2.0.0"
@@ -45,6 +64,7 @@ DATABASE = os.path.join(DATA_DIR, "blog.db")
 UPLOAD_FOLDER = os.path.join(BASE_DIR, "static", "uploads")
 ALLOWED_IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+MAX_IMAGE_WIDTH = 1600
 
 DEFAULT_CATEGORIES = ["News", "Technology", "Education", "Science", "Lifestyle"]
 OTHERS_CATEGORY_NAME = "Others"
@@ -52,6 +72,15 @@ OTHERS_CATEGORY_SLUG = "others"
 DEFAULT_SERIES_NAME = "Weekend Reading Stack"
 DEFAULT_SERIES_SLUG = "weekend-reading-stack"
 POSTS_PER_PAGE = 9
+
+AUTHOR_BIO_NAME = os.getenv("AUTHOR_BIO_NAME", "NATUREIVOY Editorial")
+AUTHOR_BIO_TEXT = os.getenv(
+    "AUTHOR_BIO_TEXT",
+    "Writing thoughtful essays on technology, nature, calm systems, and lifelong learning.",
+)
+AUTHOR_SOCIAL_GITHUB = os.getenv("AUTHOR_SOCIAL_GITHUB", "https://github.com")
+AUTHOR_SOCIAL_X = os.getenv("AUTHOR_SOCIAL_X", "https://x.com")
+AUTHOR_SOCIAL_LINKEDIN = os.getenv("AUTHOR_SOCIAL_LINKEDIN", "https://linkedin.com")
 
 MAX_LOGIN_ATTEMPTS = 5
 LOGIN_LOCKOUT_SECONDS = 300
@@ -113,6 +142,22 @@ def _record_failed_login(ip_addr):
 
 def _clear_failed_logins(ip_addr):
     _FAILED_LOGINS.pop(ip_addr, None)
+
+
+def make_unsubscribe_token(email):
+    normalized = (email or "").strip().lower()
+    return hmac.new(
+        app.config["SECRET_KEY"].encode("utf-8"),
+        normalized.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()[:32]
+
+
+def verify_unsubscribe_token(email, token):
+    if not email or not token:
+        return False
+    expected = make_unsubscribe_token(email)
+    return hmac.compare_digest(expected, token.strip())
 
 
 @contextmanager
@@ -244,10 +289,39 @@ def save_uploaded_image(file_storage):
     if ext not in ALLOWED_IMAGE_EXTENSIONS:
         return None, "Only PNG, JPG, JPEG, WEBP, and GIF images are allowed."
 
-    unique_name = f"{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}_{secrets.token_hex(6)}.{ext}"
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
+    rand_hex = secrets.token_hex(6)
+
+    if HAS_PIL and ext != "gif" and Image is not None and ImageOps is not None:
+        try:
+            file_storage.stream.seek(0)
+            with Image.open(file_storage.stream) as img:
+                img = ImageOps.exif_transpose(img)
+                if img.mode in ("RGBA", "LA") or (
+                    img.mode == "P" and "transparency" in img.info
+                ):
+                    rgba = img.convert("RGBA")
+                else:
+                    rgba = img.convert("RGB")
+
+                if rgba.width > MAX_IMAGE_WIDTH:
+                    new_h = max(
+                        1, int(round(rgba.height * (MAX_IMAGE_WIDTH / rgba.width)))
+                    )
+                    rgba = rgba.resize(
+                        (MAX_IMAGE_WIDTH, new_h), Image.Resampling.LANCZOS
+                    )
+
+                webp_name = f"{stamp}_{rand_hex}.webp"
+                target_path = os.path.join(UPLOAD_FOLDER, webp_name)
+                rgba.save(target_path, format="WEBP", quality=82, method=6)
+                return url_for("static", filename=f"uploads/{webp_name}"), None
+        except Exception:
+            file_storage.stream.seek(0)
+
+    unique_name = f"{stamp}_{rand_hex}.{ext}"
     target_path = os.path.join(UPLOAD_FOLDER, unique_name)
     file_storage.save(target_path)
-
     return url_for("static", filename=f"uploads/{unique_name}"), None
 
 
@@ -572,10 +646,15 @@ def global_data():
 
     return {
         "categories": category_items,
-        "site_name": "NATUREIVOY BLOG",
+        "site_name": "NATUREIVOY BLOGS",
         "app_version": APP_VERSION,
         "default_series_name": DEFAULT_SERIES_NAME,
         "default_series_slug": DEFAULT_SERIES_SLUG,
+        "author_bio_name": AUTHOR_BIO_NAME,
+        "author_bio_text": AUTHOR_BIO_TEXT,
+        "author_social_github": AUTHOR_SOCIAL_GITHUB,
+        "author_social_x": AUTHOR_SOCIAL_X,
+        "author_social_linkedin": AUTHOR_SOCIAL_LINKEDIN,
     }
 
 
@@ -628,6 +707,56 @@ def index():
         page=current_page,
         total_pages=total_pages,
         total_posts=total_posts,
+        liked_post_ids=session.get("liked_posts", []),
+    )
+
+
+@app.route("/api/search")
+def api_search():
+    q = (request.args.get("q") or "").strip()[:100]
+    if not q:
+        return jsonify({"results": []})
+
+    term = f"%{q}%"
+    with get_db() as db:
+        rows = db.execute(
+            """
+            SELECT title, slug, category, tags, excerpt
+            FROM posts
+            WHERE status = 'published'
+              AND (title LIKE ? OR category LIKE ? OR tags LIKE ? OR excerpt LIKE ?)
+            ORDER BY featured DESC, created_at DESC
+            LIMIT 6
+            """,
+            (term, term, term, term),
+        ).fetchall()
+
+    results = [
+        {
+            "title": r["title"],
+            "category": r["category"],
+            "tags": r["tags"] or "",
+            "url": url_for("post_detail", slug=r["slug"]),
+        }
+        for r in rows
+    ]
+    return jsonify({"results": results})
+
+
+@app.route("/saved")
+def saved_page():
+    with get_db() as db:
+        posts = db.execute(
+            """
+            SELECT * FROM posts
+            WHERE status = 'published'
+            ORDER BY featured DESC, created_at DESC
+            """
+        ).fetchall()
+
+    return render_template(
+        "saved.html",
+        all_posts=posts,
         liked_post_ids=session.get("liked_posts", []),
     )
 
@@ -769,6 +898,72 @@ def series_page(series_slug):
     )
 
 
+@app.route("/og-card/<slug>.png")
+def og_card_png(slug):
+    if not HAS_PIL or Image is None or ImageDraw is None or ImageFont is None:
+        abort(404)
+
+    with get_db() as db:
+        post = db.execute(
+            "SELECT title, category, excerpt FROM posts WHERE slug = ? AND status = 'published'",
+            (slug,),
+        ).fetchone()
+
+    if not post:
+        abort(404)
+
+    width, height = 1200, 630
+    img = Image.new("RGB", (width, height), "#ece1db")
+    draw = ImageDraw.Draw(img)
+
+    draw.ellipse((-120, -120, 480, 480), fill="#d8ebe6")
+    draw.ellipse((780, 260, 1340, 820), fill="#e4d6ce")
+    draw.rounded_rectangle(
+        (56, 56, width - 56, height - 56),
+        radius=32,
+        fill="#faf6f3",
+        outline="#078673",
+        width=3,
+    )
+
+    font_sm = ImageFont.load_default()
+    font_lg = ImageFont.load_default()
+
+    draw.text(
+        (104, 118),
+        f"NATUREIVOY BLOGS  •  {(post['category'] or 'ARTICLE').upper()}",
+        fill="#078673",
+        font=font_sm,
+    )
+
+    title_words = (post["title"] or "").split()
+    lines = []
+    current = ""
+    for w in title_words:
+        candidate = f"{current} {w}".strip()
+        if len(candidate) <= 34:
+            current = candidate
+        else:
+            lines.append(current)
+            current = w
+    if current:
+        lines.append(current)
+
+    y_pos = 185
+    for line in lines[:4]:
+        draw.text((104, y_pos), line, fill="#0c233c", font=font_lg)
+        y_pos += 38
+
+    excerpt_text = (post["excerpt"] or "")[:140]
+    draw.text((104, min(y_pos + 24, 430)), excerpt_text, fill="#4b6178", font=font_sm)
+    draw.text((104, 520), "natureivoy.com", fill="#0c233c", font=font_sm)
+
+    buf = io.BytesIO()
+    img.save(buf, format="PNG", optimize=True)
+    buf.seek(0)
+    return send_file(buf, mimetype="image/png")
+
+
 @app.route("/post/<slug>")
 def post_detail(slug):
     with get_db() as db:
@@ -806,6 +1001,8 @@ def post_detail(slug):
         og_image = url_for("index", _external=True).rstrip("/") + raw_img
     elif raw_img.startswith(("http://", "https://")):
         og_image = raw_img
+    elif HAS_PIL:
+        og_image = url_for("og_card_png", slug=post["slug"], _external=True)
     else:
         og_image = ""
 
@@ -816,7 +1013,7 @@ def post_detail(slug):
         "description": post["excerpt"],
         "author": {
             "@type": "Person",
-            "name": post["author"] or "NATUREIVOY",
+            "name": post["author"] or AUTHOR_BIO_NAME,
         },
         "datePublished": post["created_at"],
         "mainEntityOfPage": {
@@ -825,7 +1022,7 @@ def post_detail(slug):
         },
         "publisher": {
             "@type": "Organization",
-            "name": "NATUREIVOY BLOG",
+            "name": "NATUREIVOY BLOGS",
         },
     }
     if og_image:
@@ -909,6 +1106,13 @@ def subscribe():
         flash("Please enter a valid email address to subscribe.", "error")
         return redirect(next_url)
 
+    unsub_url = url_for(
+        "unsubscribe",
+        token=make_unsubscribe_token(email),
+        email=email,
+        _external=True,
+    )
+
     with get_db() as db:
         existing = db.execute(
             "SELECT id, status FROM subscribers WHERE LOWER(email) = LOWER(?)",
@@ -921,9 +1125,15 @@ def subscribe():
                     "UPDATE subscribers SET status = 'active' WHERE id = ?",
                     (existing["id"],),
                 )
-                flash("Welcome back! Your dispatch subscription is active again.", "success")
+                flash(
+                    f"Welcome back! Subscription active. Unsubscribe anytime: {unsub_url}",
+                    "success",
+                )
             else:
-                flash("You are already subscribed to the NATUREIVOY dispatch.", "success")
+                flash(
+                    f"Already subscribed to NATUREIVOY BLOGS. Unsubscribe link: {unsub_url}",
+                    "success",
+                )
         else:
             db.execute(
                 """
@@ -932,9 +1142,34 @@ def subscribe():
                 """,
                 (email, datetime.now(timezone.utc).isoformat()),
             )
-            flash("Subscribed! Thank you for joining the NATUREIVOY dispatch.", "success")
+            flash(
+                f"Welcome to NATUREIVOY BLOGS! Unsubscribe anytime: {unsub_url}",
+                "success",
+            )
 
     return redirect(next_url)
+
+
+@app.route("/unsubscribe/<token>")
+def unsubscribe(token):
+    email = (request.args.get("email") or "").strip().lower()
+    if not is_valid_email(email) or not verify_unsubscribe_token(email, token):
+        flash("Invalid or expired unsubscribe link.", "error")
+        return redirect(url_for("index"))
+
+    with get_db() as db:
+        sub = db.execute(
+            "SELECT id FROM subscribers WHERE LOWER(email) = LOWER(?)",
+            (email,),
+        ).fetchone()
+        if sub:
+            db.execute(
+                "UPDATE subscribers SET status = 'unsubscribed' WHERE id = ?",
+                (sub["id"],),
+            )
+
+    flash(f"{email} has been unsubscribed from NATUREIVOY BLOGS dispatches.", "success")
+    return redirect(url_for("index"))
 
 
 @app.route("/api/posts/<int:post_id>/like", methods=["POST"])
@@ -991,6 +1226,7 @@ def robots_txt():
 def sitemap_xml():
     static_endpoints = [
         "index",
+        "saved_page",
         "about",
         "contact",
         "privacy_policy",
@@ -1117,7 +1353,7 @@ def rss_feed():
             '<?xml version="1.0" encoding="UTF-8"?>',
             '<rss version="2.0">',
             "  <channel>",
-            "    <title>NATUREIVOY BLOG</title>",
+            "    <title>NATUREIVOY BLOGS</title>",
             f"    <link>{escape(url_for('index', _external=True))}</link>",
             "    <description>Ideas, knowledge, technology, and inspiration.</description>",
             "    <language>en</language>",
@@ -1572,6 +1808,11 @@ def bad_request(error):
 def file_too_large(error):
     flash("Uploaded image must be 5 MB or smaller.", "error")
     return redirect(request.referrer or url_for("admin"))
+
+
+@app.errorhandler(500)
+def internal_server_error(error):
+    return render_template("500.html"), 500
 
 
 init_db()

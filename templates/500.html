@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}Something Went Wrong | NATUREIVOY BLOGS{% endblock %}
+
+{% block content %}
+
+<section class="container legal-container error-page">
+    <div class="legal-card empty-state">
+        <p class="eyebrow">500 • SERVER ERROR</p>
+        <h1>Something Went Wrong</h1>
+        <p>We hit an unexpected issue while loading this page. Please try again in a moment.</p>
+        <div class="page-cta" style="justify-content: center;">
+            <a href="{{ url_for('index') }}#latest" class="btn btn-dark">Latest Articles</a>
+            <a href="{{ url_for('contact') }}" class="btn btn-outline">Contact Support</a>
+        </div>
+    </div>
+</section>
+
+{% endblock %}

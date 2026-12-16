@@ -11,7 +11,7 @@
     <div class="form-heading">
         <p class="eyebrow">CONTENT MANAGEMENT</p>
         <h1>{% if post and post.id %}Edit Article{% else %}Create New Article{% endif %}</h1>
-        <p>Share your knowledge and ideas with the world. Supports Markdown formatting, tags, series, and local image uploads.</p>
+        <p>Share your knowledge and ideas with the world. Supports Markdown formatting, tags, series, and auto-optimized WebP uploads.</p>
     </div>
 
     <form method="POST" enctype="multipart/form-data" class="editor-form">
@@ -51,7 +51,7 @@
             <option value="draft" {% if post and post.status == 'draft' %}selected{% endif %}>Draft (Hidden from public)</option>
         </select>
 
-        <label for="image_file">Upload Image (PNG, JPG, WEBP, GIF — max 5 MB)</label>
+        <label for="image_file">Upload Image (PNG, JPG, WEBP, GIF — max 5 MB, auto-optimized to WebP)</label>
         <input type="file" id="image_file" name="image_file" accept=".png,.jpg,.jpeg,.webp,.gif,image/*">
 
         <label for="image_url">Or Featured Image URL</label>
@@ -63,10 +63,19 @@
         <p class="muted-small">Current image: <code>{{ post.image_url }}</code> (leave upload &amp; URL blank to clear, or upload/enter a new one)</p>
         {% endif %}
 
-        <label for="content">Article Content (Markdown supported) *</label>
+        <div class="editor-mode-bar">
+            <label for="content">Article Content (Markdown supported) *</label>
+            <div class="editor-mode-tabs" role="tablist">
+                <button type="button" class="btn btn-dark toolbar-btn is-active" id="mdWriteTab" role="tab" aria-selected="true">Write</button>
+                <button type="button" class="btn btn-outline toolbar-btn" id="mdPreviewTab" role="tab" aria-selected="false">Live Preview</button>
+            </div>
+        </div>
+
         <textarea id="content" name="content" rows="14"
                   placeholder="Write your article using Markdown (## Heading, **bold**, *italic*, > quote, - list)..."
                   required>{{ post.content if post else '' }}</textarea>
+
+        <div class="article-body md-live-preview-box" id="mdLivePreview" hidden></div>
 
         <label class="checkbox-label">
             <input type="checkbox" name="featured"
