@@ -68,6 +68,15 @@
 
             <p>{{ featured.excerpt }}</p>
 
+            {% set featured_tags = parse_tags(featured.tags) %}
+            {% if featured_tags %}
+            <div class="card-tags">
+                {% for t in featured_tags[:3] %}
+                <a href="{{ url_for('tag_page', tag_slug=t.slug) }}" class="tag-pill">#{{ t.name }}</a>
+                {% endfor %}
+            </div>
+            {% endif %}
+
             <div class="card-action-row">
                 <a href="{{ url_for('post_detail', slug=featured.slug) }}" class="read-link learn-more-link">
                     <span>Read Full Article</span>
@@ -156,6 +165,15 @@
 
                 <p>{{ post.excerpt }}</p>
 
+                {% set post_tags = parse_tags(post.tags) %}
+                {% if post_tags %}
+                <div class="card-tags">
+                    {% for t in post_tags[:3] %}
+                    <a href="{{ url_for('tag_page', tag_slug=t.slug) }}" class="tag-pill">#{{ t.name }}</a>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
                 <div class="card-action-row">
                     <a href="{{ url_for('post_detail', slug=post.slug) }}" class="read-link learn-more-link">
                         <span>Read Article</span>
@@ -205,15 +223,15 @@
     {% endif %}
 
     <div class="card-stack-showcase" aria-label="Featured reading stack">
-        <div class="card-stack">
+        <a href="{{ url_for('series_page', series_slug=default_series_slug) }}" class="card-stack">
             <div class="stack-layer"></div>
             <div class="stack-layer"></div>
             <div class="stack-layer stack-top">
                 <span class="category-label">CURATED SERIES</span>
-                <h4>Weekend Reading Stack</h4>
-                <p>Hover to fan out highlights across categories.</p>
+                <h4>{{ default_series_name }}</h4>
+                <p>Click to open the curated reading collection →</p>
             </div>
-        </div>
+        </a>
     </div>
 
 </section>

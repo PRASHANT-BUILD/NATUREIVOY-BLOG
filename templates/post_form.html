@@ -11,7 +11,7 @@
     <div class="form-heading">
         <p class="eyebrow">CONTENT MANAGEMENT</p>
         <h1>{% if post and post.id %}Edit Article{% else %}Create New Article{% endif %}</h1>
-        <p>Share your knowledge and ideas with the world. Supports Markdown formatting and local image uploads.</p>
+        <p>Share your knowledge and ideas with the world. Supports Markdown formatting, tags, series, and local image uploads.</p>
     </div>
 
     <form method="POST" enctype="multipart/form-data" class="editor-form">
@@ -34,6 +34,16 @@
                value="{{ post.category if post else '' }}"
                placeholder="Technology, Education, Lifestyle..."
                required>
+
+        <label for="tags">Tags (comma-separated)</label>
+        <input type="text" id="tags" name="tags"
+               value="{{ post.tags if post and post.tags else '' }}"
+               placeholder="AI, Productivity, Calm Tech">
+
+        <label for="series">Series Collection (optional)</label>
+        <input type="text" id="series" name="series"
+               value="{{ post.series if post and post.series else '' }}"
+               placeholder="{{ default_series_name }}">
 
         <label for="status">Publishing Status</label>
         <select id="status" name="status" class="form-select">

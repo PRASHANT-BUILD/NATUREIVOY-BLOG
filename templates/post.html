@@ -4,6 +4,21 @@
 
 {% block description %}{{ post.excerpt }}{% endblock %}
 
+{% block og_type %}article{% endblock %}
+{% block og_title %}{{ post.title }} | NATUREIVOY BLOG{% endblock %}
+{% block og_description %}{{ post.excerpt }}{% endblock %}
+{% block og_url %}{{ post_url }}{% endblock %}
+{% block og_image %}
+{% if og_image %}
+<meta property="og:image" content="{{ og_image }}">
+{% endif %}
+{% endblock %}
+{% block twitter_card %}{% if og_image %}summary_large_image{% else %}summary{% endif %}{% endblock %}
+
+{% block head %}
+<script type="application/ld+json">{{ article_json_ld|safe }}</script>
+{% endblock %}
+
 {% block content %}
 
 <div class="reading-progress-track" aria-hidden="true">
@@ -28,11 +43,24 @@
             <span>{{ post.created_at[:10] }}</span>
             <span>•</span>
             <span>{{ reading_time_minutes(post.content) }} min read</span>
+            {% if post.series %}
+            <span>•</span>
+            <a href="{{ url_for('series_page', series_slug=slugify(post.series)) }}" class="inline-link">Series: {{ post.series }}</a>
+            {% endif %}
             {% if post.status != 'published' %}
             <span>•</span>
             <strong>DRAFT PREVIEW</strong>
             {% endif %}
         </div>
+
+        {% set post_tags = parse_tags(post.tags) %}
+        {% if post_tags %}
+        <div class="article-tags" aria-label="Article tags">
+            {% for t in post_tags %}
+            <a href="{{ url_for('tag_page', tag_slug=t.slug) }}" class="tag-pill">#{{ t.name }}</a>
+            {% endfor %}
+        </div>
+        {% endif %}
 
         <div class="article-toolbar">
             <button
@@ -51,7 +79,7 @@
                 type="button"
                 class="btn btn-outline toolbar-btn"
                 id="copyLinkBtn"
-                data-share-url="{{ url_for('post_detail', slug=post.slug, _external=True) }}"
+                data-share-url="{{ post_url }}"
                 data-share-title="{{ post.title }}"
             >
                 Copy Link
@@ -61,7 +89,7 @@
                 type="button"
                 class="btn btn-outline toolbar-btn"
                 id="sharePostBtn"
-                data-share-url="{{ url_for('post_detail', slug=post.slug, _external=True) }}"
+                data-share-url="{{ post_url }}"
                 data-share-title="{{ post.title }}"
                 data-share-text="{{ post.excerpt }}"
             >

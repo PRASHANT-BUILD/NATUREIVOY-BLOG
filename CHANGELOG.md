@@ -2,6 +2,13 @@
 
 All notable changes to **NATUREIVOY BLOG** are documented in this file.
 
+## [1.7.0] - 2026-12-16
+
+### Added
+- Multi-tag system (`tags` column on `posts`, comma-separated tag input in `templates/post_form.html`, tag pills on cards and `templates/post.html`, dedicated `/tag/<tag_slug>` archive pages via `templates/tag.html`, and tag URLs in `/sitemap.xml`).
+- Curated reading series (`series` column on `posts`, optional series field in `templates/post_form.html`, dedicated `/series/<series_slug>` collection pages via `templates/series.html`, and homepage/footer links to `Weekend Reading Stack`).
+- OpenGraph (`og:*`), Twitter Card, and JSON-LD `Article` structured metadata on `templates/post.html` alongside OpenGraph defaults in `templates/base.html`.
+
 ## [1.6.0] - 2026-12-16
 
 ### Added

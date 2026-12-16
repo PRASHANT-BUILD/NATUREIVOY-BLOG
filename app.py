@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from email.utils import format_datetime
 from functools import wraps
 import html
+import json
 import math
 import os
 import re
@@ -28,7 +29,7 @@ from werkzeug.utils import secure_filename
 
 load_dotenv()
 
-APP_VERSION = "1.6.0"
+APP_VERSION = "1.7.0"
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 DATABASE = os.path.join(BASE_DIR, "blog.db")
 UPLOAD_FOLDER = os.path.join(BASE_DIR, "static", "uploads")
@@ -38,6 +39,8 @@ MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 DEFAULT_CATEGORIES = ["News", "Technology", "Education", "Science", "Lifestyle"]
 OTHERS_CATEGORY_NAME = "Others"
 OTHERS_CATEGORY_SLUG = "others"
+DEFAULT_SERIES_NAME = "Weekend Reading Stack"
+DEFAULT_SERIES_SLUG = "weekend-reading-stack"
 POSTS_PER_PAGE = 9
 
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
@@ -83,6 +86,31 @@ def get_db():
 
 def slugify(text):
     return re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")
+
+
+def normalize_tags(raw_tags):
+    if not raw_tags:
+        return ""
+    seen = []
+    seen_slugs = set()
+    for part in re.split(r"[,\n]+", str(raw_tags)):
+        clean = " ".join(part.strip().lstrip("#").split())
+        s = slugify(clean)
+        if clean and s and s not in seen_slugs:
+            seen_slugs.add(s)
+            seen.append(clean)
+    return ", ".join(seen)
+
+
+def parse_tags(raw_tags):
+    normalized = normalize_tags(raw_tags)
+    if not normalized:
+        return []
+    return [
+        {"name": item, "slug": slugify(item)}
+        for item in normalized.split(", ")
+        if slugify(item)
+    ]
 
 
 def reading_time_minutes(text):
@@ -248,6 +276,24 @@ def get_all_categories(db):
     return ordered
 
 
+def get_all_tags(db):
+    rows = db.execute(
+        "SELECT tags FROM posts WHERE status = 'published' AND tags != ''"
+    ).fetchall()
+    counts = {}
+    names = {}
+    for row in rows:
+        for item in parse_tags(row["tags"]):
+            s = item["slug"]
+            counts[s] = counts.get(s, 0) + 1
+            names.setdefault(s, item["name"])
+
+    return [
+        {"name": names[s], "slug": s, "total": counts[s]}
+        for s in sorted(counts.keys())
+    ]
+
+
 def init_db():
     with get_db() as db:
         db.execute(
@@ -259,6 +305,8 @@ def init_db():
                 excerpt TEXT NOT NULL,
                 content TEXT NOT NULL,
                 category TEXT NOT NULL,
+                tags TEXT DEFAULT '',
+                series TEXT DEFAULT '',
                 image_url TEXT,
                 author TEXT DEFAULT 'NATUREIVOY',
                 featured INTEGER DEFAULT 0,
@@ -278,6 +326,12 @@ def init_db():
         if "likes" not in post_cols:
             db.execute("ALTER TABLE posts ADD COLUMN likes INTEGER DEFAULT 0")
             db.execute("UPDATE posts SET likes = 0 WHERE likes IS NULL")
+        if "tags" not in post_cols:
+            db.execute("ALTER TABLE posts ADD COLUMN tags TEXT DEFAULT ''")
+            db.execute("UPDATE posts SET tags = '' WHERE tags IS NULL")
+        if "series" not in post_cols:
+            db.execute("ALTER TABLE posts ADD COLUMN series TEXT DEFAULT ''")
+            db.execute("UPDATE posts SET series = '' WHERE series IS NULL")
 
         db.execute(
             """
@@ -314,6 +368,8 @@ def init_db():
                     "part of modern life.\n\nThe future will depend on how "
                     "responsibly we develop and use these technologies.",
                     "Technology",
+                    "AI, Future, Innovation",
+                    DEFAULT_SERIES_NAME,
                     "https://images.unsplash.com/photo-1677442136019-21780ecad995",
                     1,
                     "published",
@@ -329,6 +385,8 @@ def init_db():
                     "grow.\n\nStay curious, keep practicing and never stop "
                     "exploring new ideas.",
                     "Education",
+                    "Learning, Growth, Habits",
+                    DEFAULT_SERIES_NAME,
                     "https://images.unsplash.com/photo-1455390582262-044cdead277a",
                     0,
                     "published",
@@ -344,6 +402,8 @@ def init_db():
                     "and teams focused.\n\nEach release should solve real problems "
                     "without adding unnecessary complexity.",
                     "News",
+                    "Software, Engineering, Calm Tech",
+                    DEFAULT_SERIES_NAME,
                     "https://images.unsplash.com/photo-1504711434969-e33886168f5c",
                     0,
                     "published",
@@ -355,9 +415,9 @@ def init_db():
                 db.execute(
                     """
                     INSERT INTO posts
-                    (title, slug, excerpt, content, category,
+                    (title, slug, excerpt, content, category, tags, series,
                      image_url, featured, status, likes, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (*post, datetime.now(timezone.utc).isoformat()),
                 )
@@ -386,6 +446,7 @@ def csrf_token():
 
 app.jinja_env.globals["csrf_token"] = csrf_token
 app.jinja_env.globals["slugify"] = slugify
+app.jinja_env.globals["parse_tags"] = parse_tags
 app.jinja_env.globals["reading_time_minutes"] = reading_time_minutes
 app.jinja_env.globals["render_markdown"] = render_markdown
 
@@ -425,6 +486,8 @@ def global_data():
         "categories": category_items,
         "site_name": "NATUREIVOY BLOG",
         "app_version": APP_VERSION,
+        "default_series_name": DEFAULT_SERIES_NAME,
+        "default_series_slug": DEFAULT_SERIES_SLUG,
     }
 
 
@@ -438,9 +501,9 @@ def index():
     params = []
 
     if search:
-        query += " AND (title LIKE ? OR excerpt LIKE ? OR content LIKE ?)"
+        query += " AND (title LIKE ? OR excerpt LIKE ? OR content LIKE ? OR tags LIKE ? OR series LIKE ?)"
         term = f"%{search}%"
-        params.extend([term, term, term])
+        params.extend([term, term, term, term, term])
 
     if category:
         query += " AND LOWER(category) = LOWER(?)"
@@ -520,6 +583,97 @@ def category_page(category_slug):
     )
 
 
+@app.route("/tag/<tag_slug>")
+def tag_page(tag_slug):
+    clean_slug = slugify(tag_slug)
+    if not clean_slug:
+        abort(404)
+
+    page = request.args.get("page", 1, type=int)
+
+    with get_db() as db:
+        published_posts = db.execute(
+            """
+            SELECT * FROM posts
+            WHERE status = 'published' AND tags != ''
+            ORDER BY featured DESC, created_at DESC
+            """
+        ).fetchall()
+
+        tag_name = clean_slug.replace("-", " ").title()
+        matched_posts = []
+
+        for post in published_posts:
+            for item in parse_tags(post["tags"]):
+                if item["slug"] == clean_slug:
+                    tag_name = item["name"]
+                    matched_posts.append(post)
+                    break
+
+    posts, current_page, total_pages, total_posts = paginate_items(matched_posts, page)
+
+    return render_template(
+        "tag.html",
+        tag_name=tag_name,
+        tag_slug=clean_slug,
+        posts=posts,
+        page=current_page,
+        total_pages=total_pages,
+        total_posts=total_posts,
+        liked_post_ids=session.get("liked_posts", []),
+    )
+
+
+@app.route("/series/<series_slug>")
+def series_page(series_slug):
+    clean_slug = slugify(series_slug)
+    if not clean_slug:
+        abort(404)
+
+    page = request.args.get("page", 1, type=int)
+
+    with get_db() as db:
+        published_posts = db.execute(
+            """
+            SELECT * FROM posts
+            WHERE status = 'published'
+            ORDER BY featured DESC, created_at DESC
+            """
+        ).fetchall()
+
+        series_name = (
+            DEFAULT_SERIES_NAME
+            if clean_slug == DEFAULT_SERIES_SLUG
+            else clean_slug.replace("-", " ").title()
+        )
+        matched_posts = []
+
+        for post in published_posts:
+            raw_series = (post["series"] or "").strip()
+            if raw_series and slugify(raw_series) == clean_slug:
+                series_name = raw_series
+                matched_posts.append(post)
+
+        using_fallback = False
+        if not matched_posts and clean_slug == DEFAULT_SERIES_SLUG:
+            matched_posts = published_posts
+            using_fallback = True
+
+    posts, current_page, total_pages, total_posts = paginate_items(matched_posts, page)
+
+    return render_template(
+        "series.html",
+        series_name=series_name,
+        series_slug=clean_slug,
+        posts=posts,
+        using_fallback=using_fallback,
+        page=current_page,
+        total_pages=total_pages,
+        total_posts=total_posts,
+        liked_post_ids=session.get("liked_posts", []),
+    )
+
+
 @app.route("/post/<slug>")
 def post_detail(slug):
     with get_db() as db:
@@ -542,10 +696,46 @@ def post_detail(slug):
             (post["category"], post["id"]),
         ).fetchall()
 
+    post_url = url_for("post_detail", slug=post["slug"], _external=True)
+    raw_img = (post["image_url"] or "").strip()
+    if raw_img.startswith("/"):
+        og_image = url_for("index", _external=True).rstrip("/") + raw_img
+    elif raw_img.startswith(("http://", "https://")):
+        og_image = raw_img
+    else:
+        og_image = ""
+
+    article_ld = {
+        "@context": "https://schema.org",
+        "@type": "Article",
+        "headline": post["title"],
+        "description": post["excerpt"],
+        "author": {
+            "@type": "Person",
+            "name": post["author"] or "NATUREIVOY",
+        },
+        "datePublished": post["created_at"],
+        "mainEntityOfPage": {
+            "@type": "WebPage",
+            "@id": post_url,
+        },
+        "publisher": {
+            "@type": "Organization",
+            "name": "NATUREIVOY BLOG",
+        },
+    }
+    if og_image:
+        article_ld["image"] = [og_image]
+
+    article_json_ld = json.dumps(article_ld).replace("</", "<\\/")
+
     return render_template(
         "post.html",
         post=post,
         related=related,
+        post_url=post_url,
+        og_image=og_image,
+        article_json_ld=article_json_ld,
         liked_post_ids=session.get("liked_posts", []),
     )
 
@@ -624,8 +814,17 @@ def sitemap_xml():
             }
         )
 
+    urls.append(
+        {
+            "loc": url_for("series_page", series_slug=DEFAULT_SERIES_SLUG, _external=True),
+            "lastmod": None,
+            "priority": "0.7",
+        }
+    )
+
     with get_db() as db:
         categories = get_all_categories(db)
+        tags = get_all_tags(db)
         posts = db.execute(
             """
             SELECT slug, created_at FROM posts
@@ -642,6 +841,15 @@ def sitemap_xml():
                 ),
                 "lastmod": None,
                 "priority": "0.7",
+            }
+        )
+
+    for tag in tags:
+        urls.append(
+            {
+                "loc": url_for("tag_page", tag_slug=tag["slug"], _external=True),
+                "lastmod": None,
+                "priority": "0.6",
             }
         )
 
@@ -910,6 +1118,8 @@ def new_post():
         excerpt = request.form.get("excerpt", "").strip()
         content = request.form.get("content", "").strip()
         category = request.form.get("category", "").strip()
+        tags = normalize_tags(request.form.get("tags", ""))
+        series = " ".join(request.form.get("series", "").strip().split())
         status = "draft" if request.form.get("status") == "draft" else "published"
         featured = 1 if request.form.get("featured") == "on" else 0
 
@@ -926,9 +1136,9 @@ def new_post():
             db.execute(
                 """
                 INSERT INTO posts
-                (title, slug, excerpt, content, category,
+                (title, slug, excerpt, content, category, tags, series,
                  image_url, featured, status, likes, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
                 """,
                 (
                     title,
@@ -936,6 +1146,8 @@ def new_post():
                     excerpt,
                     content,
                     category,
+                    tags,
+                    series,
                     image_url,
                     featured,
                     status,
@@ -968,6 +1180,8 @@ def edit_post(post_id):
         excerpt = request.form.get("excerpt", "").strip()
         content = request.form.get("content", "").strip()
         category = request.form.get("category", "").strip()
+        tags = normalize_tags(request.form.get("tags", ""))
+        series = " ".join(request.form.get("series", "").strip().split())
         status = "draft" if request.form.get("status") == "draft" else "published"
         featured = 1 if request.form.get("featured") == "on" else 0
 
@@ -984,7 +1198,7 @@ def edit_post(post_id):
             db.execute(
                 """
                 UPDATE posts
-                SET title=?, excerpt=?, content=?, category=?,
+                SET title=?, excerpt=?, content=?, category=?, tags=?, series=?,
                     image_url=?, featured=?, status=?
                 WHERE id=?
                 """,
@@ -993,6 +1207,8 @@ def edit_post(post_id):
                     excerpt,
                     content,
                     category,
+                    tags,
+                    series,
                     image_url,
                     featured,
                     status,

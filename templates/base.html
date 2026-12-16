@@ -8,6 +8,13 @@
     <title>{% block title %}NATUREIVOY BLOG | Ideas That Inspire{% endblock %}</title>
 
     <meta name="description" content="{% block description %}NATUREIVOY BLOG - Explore news, technology, education, science, lifestyle, and more.{% endblock %}">
+    <meta property="og:site_name" content="NATUREIVOY BLOG">
+    <meta property="og:type" content="{% block og_type %}website{% endblock %}">
+    <meta property="og:title" content="{% block og_title %}NATUREIVOY BLOG | Ideas That Inspire{% endblock %}">
+    <meta property="og:description" content="{% block og_description %}NATUREIVOY BLOG - Explore news, technology, education, science, lifestyle, and more.{% endblock %}">
+    <meta property="og:url" content="{% block og_url %}{{ request.url }}{% endblock %}">
+    {% block og_image %}{% endblock %}
+    <meta name="twitter:card" content="{% block twitter_card %}summary{% endblock %}">
     <meta name="theme-color" content="#ffffff">
     <link rel="alternate" type="application/rss+xml" title="NATUREIVOY BLOG RSS Feed" href="{{ url_for('rss_feed') }}">
 
@@ -100,6 +107,7 @@
             <div class="footer-column">
                 <strong>Explore</strong>
                 <a href="{{ url_for('index') }}">Home</a>
+                <a href="{{ url_for('series_page', series_slug=default_series_slug) }}">{{ default_series_name }}</a>
                 <a href="{{ url_for('about') }}">About</a>
                 <a href="{{ url_for('contact') }}">Contact</a>
                 <a href="{{ url_for('rss_feed') }}">RSS Feed</a>
