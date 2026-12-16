@@ -11,10 +11,10 @@
     <div class="form-heading">
         <p class="eyebrow">CONTENT MANAGEMENT</p>
         <h1>{% if post and post.id %}Edit Article{% else %}Create New Article{% endif %}</h1>
-        <p>Share your knowledge and ideas with the world.</p>
+        <p>Share your knowledge and ideas with the world. Supports Markdown formatting and local image uploads.</p>
     </div>
 
-    <form method="POST" class="editor-form">
+    <form method="POST" enctype="multipart/form-data" class="editor-form">
 
         <input type="hidden" name="_csrf_token"
                value="{{ csrf_token() }}">
@@ -35,14 +35,27 @@
                placeholder="Technology, Education, Lifestyle..."
                required>
 
-        <label for="image_url">Featured Image URL</label>
+        <label for="status">Publishing Status</label>
+        <select id="status" name="status" class="form-select">
+            <option value="published" {% if not post or post.status == 'published' %}selected{% endif %}>Published</option>
+            <option value="draft" {% if post and post.status == 'draft' %}selected{% endif %}>Draft (Hidden from public)</option>
+        </select>
+
+        <label for="image_file">Upload Image (PNG, JPG, WEBP, GIF — max 5 MB)</label>
+        <input type="file" id="image_file" name="image_file" accept=".png,.jpg,.jpeg,.webp,.gif,image/*">
+
+        <label for="image_url">Or Featured Image URL</label>
         <input type="url" id="image_url" name="image_url"
-               value="{{ post.image_url if post else '' }}"
+               value="{{ post.image_url if post and post.image_url.startswith(('http://', 'https://')) else '' }}"
                placeholder="https://example.com/image.jpg">
 
-        <label for="content">Article Content *</label>
+        {% if post and post.image_url %}
+        <p class="muted-small">Current image: <code>{{ post.image_url }}</code> (leave upload &amp; URL blank to clear, or upload/enter a new one)</p>
+        {% endif %}
+
+        <label for="content">Article Content (Markdown supported) *</label>
         <textarea id="content" name="content" rows="14"
-                  placeholder="Write your complete article here..."
+                  placeholder="Write your article using Markdown (## Heading, **bold**, *italic*, > quote, - list)..."
                   required>{{ post.content if post else '' }}</textarea>
 
         <label class="checkbox-label">
@@ -53,7 +66,7 @@
 
         <div class="form-buttons">
             <button type="submit" class="btn btn-dark">
-                {% if post and post.id %}Save Changes{% else %}Publish Article{% endif %}
+                {% if post and post.id %}Save Changes{% else %}Save Article{% endif %}
             </button>
 
             <a href="{{ url_for('admin') }}" class="btn btn-outline">

@@ -2,6 +2,13 @@
 
 All notable changes to **NATUREIVOY BLOG** are documented in this file.
 
+## [1.5.0] - 2026-12-16
+
+### Added
+- Draft and published post status (`status` column) with admin draft preview support in `app.py`, `templates/post_form.html`, `templates/post.html`, and `templates/admin.html`.
+- Safe Markdown rendering helper (`render_markdown`) supporting headings, bold, italic, inline code, blockquotes, and ordered/unordered lists.
+- Local image upload support (`static/uploads/`) alongside external image URLs.
+
 ## [1.4.0] - 2026-12-13
 
 ### Added

@@ -881,6 +881,42 @@ button {
     margin-bottom: 24px;
 }
 
+.article-body h2,
+.article-body h3,
+.article-body h4 {
+    font-family: 'Playfair Display', serif;
+    margin: 32px 0 14px;
+    line-height: 1.25;
+}
+
+.article-body blockquote {
+    border-left: 3px solid var(--accent);
+    background: var(--soft);
+    padding: 16px 20px;
+    margin: 24px 0;
+    color: var(--black);
+}
+
+.article-body blockquote p {
+    margin-bottom: 0;
+}
+
+.article-body ul,
+.article-body ol {
+    margin: 0 0 24px 24px;
+}
+
+.article-body li {
+    margin-bottom: 8px;
+}
+
+.article-body code {
+    background: var(--soft);
+    border: 1px solid var(--light-gray);
+    padding: 2px 6px;
+    font-size: 0.9em;
+}
+
 .article-bottom {
     border-top: 1px solid var(--light-gray);
     padding-top: 25px;
@@ -995,6 +1031,19 @@ button {
     border: 1px solid var(--light-gray);
     outline: none;
     margin-bottom: 12px;
+}
+
+.form-select {
+    width: 100%;
+    padding: 13px;
+    border: 1px solid var(--light-gray);
+    background: #fff;
+    outline: none;
+    margin-bottom: 12px;
+}
+
+.form-select:focus {
+    border-color: var(--accent);
 }
 
 .login-card input:focus, .editor-form input:focus, .editor-form textarea:focus {

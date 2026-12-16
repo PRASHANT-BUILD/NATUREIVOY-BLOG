@@ -2,6 +2,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from email.utils import format_datetime
 from functools import wraps
+import html
 import math
 import os
 import re
@@ -21,16 +22,24 @@ from flask import (
     session,
     url_for,
 )
+from markupsafe import Markup
+from werkzeug.utils import secure_filename
 
 load_dotenv()
 
-APP_VERSION = "1.4.0"
+APP_VERSION = "1.5.0"
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 DATABASE = os.path.join(BASE_DIR, "blog.db")
+UPLOAD_FOLDER = os.path.join(BASE_DIR, "static", "uploads")
+ALLOWED_IMAGE_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+
 DEFAULT_CATEGORIES = ["News", "Technology", "Education", "Science", "Lifestyle"]
 OTHERS_CATEGORY_NAME = "Others"
 OTHERS_CATEGORY_SLUG = "others"
 POSTS_PER_PAGE = 9
+
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 app = Flask(__name__)
 
@@ -48,6 +57,7 @@ ADMIN_USERNAME: str = admin_username_env
 ADMIN_PASSWORD: str = admin_password_env
 
 app.config["SECRET_KEY"] = secret_key
+app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD_BYTES
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = (
@@ -79,6 +89,88 @@ def reading_time_minutes(text):
     return max(1, math.ceil(words / 200))
 
 
+def _format_inline_markdown(escaped_text):
+    formatted = re.sub(r"`([^`\n]+)`", r"<code>\1</code>", escaped_text)
+    formatted = re.sub(r"\*\*([^*\n]+)\*\*", r"<strong>\1</strong>", formatted)
+    formatted = re.sub(r"\*([^*\n]+)\*", r"<em>\1</em>", formatted)
+    return formatted
+
+
+def render_markdown(text):
+    raw = (text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not raw:
+        return Markup("")
+
+    blocks = re.split(r"\n{2,}", raw)
+    out = []
+
+    for block in blocks:
+        lines = block.split("\n")
+        stripped_lines = [ln.strip() for ln in lines if ln.strip()]
+        if not stripped_lines:
+            continue
+
+        if len(stripped_lines) == 1:
+            single = stripped_lines[0]
+            heading_match = re.match(r"^(#{1,3})\s+(.*)$", single)
+            if heading_match:
+                level = len(heading_match.group(1))
+                tag = f"h{level + 1}"  # h1->h2, h2->h3, h3->h4 inside article body
+                inner = _format_inline_markdown(html.escape(heading_match.group(2)))
+                out.append(f"<{tag}>{inner}</{tag}>")
+                continue
+
+        if all(ln.startswith(">") for ln in stripped_lines):
+            quote_lines = [
+                _format_inline_markdown(html.escape(re.sub(r"^>\s?", "", ln)))
+                for ln in stripped_lines
+            ]
+            out.append(f"<blockquote><p>{'<br>'.join(quote_lines)}</p></blockquote>")
+            continue
+
+        if all(re.match(r"^[-*+]\s+", ln) for ln in stripped_lines):
+            items_html = "".join(
+                f"<li>{_format_inline_markdown(html.escape(re.sub(r'^[-*+]\s+', '', ln)))}</li>"
+                for ln in stripped_lines
+            )
+            out.append(f"<ul>{items_html}</ul>")
+            continue
+
+        if all(re.match(r"^\d+\.\s+", ln) for ln in stripped_lines):
+            items_html = "".join(
+                f"<li>{_format_inline_markdown(html.escape(re.sub(r'^\d+\.\s+', '', ln)))}</li>"
+                for ln in stripped_lines
+            )
+            out.append(f"<ol>{items_html}</ol>")
+            continue
+
+        para_lines = [
+            _format_inline_markdown(html.escape(ln)) for ln in stripped_lines
+        ]
+        out.append(f"<p>{'<br>'.join(para_lines)}</p>")
+
+    return Markup("\n".join(out))
+
+
+def save_uploaded_image(file_storage):
+    if not file_storage or not file_storage.filename:
+        return None, None
+
+    safe_name = secure_filename(file_storage.filename)
+    if "." not in safe_name:
+        return None, "Uploaded image must have a valid file extension."
+
+    ext = safe_name.rsplit(".", 1)[1].lower()
+    if ext not in ALLOWED_IMAGE_EXTENSIONS:
+        return None, "Only PNG, JPG, JPEG, WEBP, and GIF images are allowed."
+
+    unique_name = f"{datetime.now(timezone.utc).strftime('%Y%m%d%H%M%S')}_{secrets.token_hex(6)}.{ext}"
+    target_path = os.path.join(UPLOAD_FOLDER, unique_name)
+    file_storage.save(target_path)
+
+    return url_for("static", filename=f"uploads/{unique_name}"), None
+
+
 def paginate_items(items, page, per_page=POSTS_PER_PAGE):
     total_items = len(items)
     total_pages = max(1, math.ceil(total_items / per_page))
@@ -93,6 +185,7 @@ def get_other_posts(db):
     all_posts = db.execute(
         """
         SELECT * FROM posts
+        WHERE status = 'published'
         ORDER BY featured DESC, created_at DESC
         """
     ).fetchall()
@@ -108,6 +201,7 @@ def get_all_categories(db):
         """
         SELECT category, COUNT(*) AS total
         FROM posts
+        WHERE status = 'published'
         GROUP BY category
         """
     ).fetchall()
@@ -167,10 +261,18 @@ def init_db():
                 image_url TEXT,
                 author TEXT DEFAULT 'NATUREIVOY',
                 featured INTEGER DEFAULT 0,
+                status TEXT DEFAULT 'published',
                 created_at TEXT NOT NULL
             )
             """
         )
+
+        post_cols = {
+            row["name"] for row in db.execute("PRAGMA table_info(posts)").fetchall()
+        }
+        if "status" not in post_cols:
+            db.execute("ALTER TABLE posts ADD COLUMN status TEXT DEFAULT 'published'")
+            db.execute("UPDATE posts SET status = 'published' WHERE status IS NULL")
 
         db.execute(
             """
@@ -209,6 +311,7 @@ def init_db():
                     "Technology",
                     "https://images.unsplash.com/photo-1677442136019-21780ecad995",
                     1,
+                    "published",
                 ),
                 (
                     "The Power of Continuous Learning",
@@ -222,6 +325,7 @@ def init_db():
                     "Education",
                     "https://images.unsplash.com/photo-1455390582262-044cdead277a",
                     0,
+                    "published",
                 ),
                 (
                     "Weekly Dispatch: Building Calm, Resilient Software",
@@ -235,6 +339,7 @@ def init_db():
                     "News",
                     "https://images.unsplash.com/photo-1504711434969-e33886168f5c",
                     0,
+                    "published",
                 ),
             ]
 
@@ -243,8 +348,8 @@ def init_db():
                     """
                     INSERT INTO posts
                     (title, slug, excerpt, content, category,
-                     image_url, featured, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                     image_url, featured, status, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (*post, datetime.now(timezone.utc).isoformat()),
                 )
@@ -274,6 +379,7 @@ def csrf_token():
 app.jinja_env.globals["csrf_token"] = csrf_token
 app.jinja_env.globals["slugify"] = slugify
 app.jinja_env.globals["reading_time_minutes"] = reading_time_minutes
+app.jinja_env.globals["render_markdown"] = render_markdown
 
 
 @app.before_request
@@ -317,7 +423,7 @@ def index():
     category = request.args.get("category", "").strip()
     page = request.args.get("page", 1, type=int)
 
-    query = "SELECT * FROM posts WHERE 1=1"
+    query = "SELECT * FROM posts WHERE status = 'published'"
     params = []
 
     if search:
@@ -336,7 +442,7 @@ def index():
         featured = db.execute(
             """
             SELECT * FROM posts
-            WHERE featured = 1
+            WHERE status = 'published' AND featured = 1
             ORDER BY created_at DESC
             LIMIT 1
             """
@@ -382,7 +488,7 @@ def category_page(category_slug):
             all_posts = db.execute(
                 """
                 SELECT * FROM posts
-                WHERE LOWER(category) = LOWER(?)
+                WHERE status = 'published' AND LOWER(category) = LOWER(?)
                 ORDER BY featured DESC, created_at DESC
                 """,
                 (matched_category,),
@@ -411,10 +517,13 @@ def post_detail(slug):
         if not post:
             abort(404)
 
+        if post["status"] != "published" and not session.get("admin"):
+            abort(404)
+
         related = db.execute(
             """
             SELECT * FROM posts
-            WHERE category = ? AND id != ?
+            WHERE status = 'published' AND category = ? AND id != ?
             ORDER BY created_at DESC LIMIT 3
             """,
             (post["category"], post["id"]),
@@ -462,7 +571,11 @@ def sitemap_xml():
     with get_db() as db:
         categories = get_all_categories(db)
         posts = db.execute(
-            "SELECT slug, created_at FROM posts ORDER BY created_at DESC"
+            """
+            SELECT slug, created_at FROM posts
+            WHERE status = 'published'
+            ORDER BY created_at DESC
+            """
         ).fetchall()
 
     for item in categories:
@@ -508,6 +621,7 @@ def rss_feed():
             """
             SELECT title, slug, excerpt, category, author, created_at
             FROM posts
+            WHERE status = 'published'
             ORDER BY created_at DESC
             LIMIT 20
             """
@@ -674,7 +788,16 @@ def admin():
             """
         ).fetchall()
 
-    return render_template("admin.html", posts=posts, messages=messages)
+    published_count = sum(1 for p in posts if p["status"] == "published")
+    draft_count = sum(1 for p in posts if p["status"] != "published")
+
+    return render_template(
+        "admin.html",
+        posts=posts,
+        messages=messages,
+        published_count=published_count,
+        draft_count=draft_count,
+    )
 
 
 @app.route("/admin/messages/<int:message_id>/toggle-read", methods=["POST"])
@@ -705,6 +828,24 @@ def delete_message(message_id):
     return redirect(url_for("admin"))
 
 
+def _resolve_post_image(existing_url=""):
+    uploaded_file = request.files.get("image_file")
+    uploaded_url, upload_err = save_uploaded_image(uploaded_file)
+    if upload_err:
+        return None, upload_err
+
+    if uploaded_url:
+        return uploaded_url, None
+
+    image_url = request.form.get("image_url", "").strip()
+    if image_url:
+        if not image_url.startswith(("https://", "http://", "/static/")):
+            return None, "Image URL must start with http:// or https://."
+        return image_url, None
+
+    return "", None
+
+
 @app.route("/admin/new", methods=["GET", "POST"])
 @admin_required
 def new_post():
@@ -713,15 +854,16 @@ def new_post():
         excerpt = request.form.get("excerpt", "").strip()
         content = request.form.get("content", "").strip()
         category = request.form.get("category", "").strip()
-        image_url = request.form.get("image_url", "").strip()
+        status = "draft" if request.form.get("status") == "draft" else "published"
         featured = 1 if request.form.get("featured") == "on" else 0
 
         if not all([title, excerpt, content, category]):
             flash("Please fill in all required fields.", "error")
             return render_template("post_form.html", post=None)
 
-        if image_url and not image_url.startswith(("https://", "http://")):
-            flash("Image URL must start with http:// or https://.", "error")
+        image_url, img_err = _resolve_post_image()
+        if img_err:
+            flash(img_err, "error")
             return render_template("post_form.html", post=None)
 
         with get_db() as db:
@@ -729,8 +871,8 @@ def new_post():
                 """
                 INSERT INTO posts
                 (title, slug, excerpt, content, category,
-                 image_url, featured, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                 image_url, featured, status, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     title,
@@ -740,11 +882,15 @@ def new_post():
                     category,
                     image_url,
                     featured,
+                    status,
                     datetime.now(timezone.utc).isoformat(),
                 ),
             )
 
-        flash("Article published successfully!", "success")
+        flash(
+            "Draft saved!" if status == "draft" else "Article published successfully!",
+            "success",
+        )
         return redirect(url_for("admin"))
 
     return render_template("post_form.html", post=None)
@@ -766,15 +912,16 @@ def edit_post(post_id):
         excerpt = request.form.get("excerpt", "").strip()
         content = request.form.get("content", "").strip()
         category = request.form.get("category", "").strip()
-        image_url = request.form.get("image_url", "").strip()
+        status = "draft" if request.form.get("status") == "draft" else "published"
         featured = 1 if request.form.get("featured") == "on" else 0
 
         if not all([title, excerpt, content, category]):
             flash("Please fill in all required fields.", "error")
             return render_template("post_form.html", post=post)
 
-        if image_url and not image_url.startswith(("https://", "http://")):
-            flash("Image URL must start with http:// or https://.", "error")
+        image_url, img_err = _resolve_post_image(post["image_url"] or "")
+        if img_err:
+            flash(img_err, "error")
             return render_template("post_form.html", post=post)
 
         with get_db() as db:
@@ -782,13 +929,25 @@ def edit_post(post_id):
                 """
                 UPDATE posts
                 SET title=?, excerpt=?, content=?, category=?,
-                    image_url=?, featured=?
+                    image_url=?, featured=?, status=?
                 WHERE id=?
                 """,
-                (title, excerpt, content, category, image_url, featured, post_id),
+                (
+                    title,
+                    excerpt,
+                    content,
+                    category,
+                    image_url,
+                    featured,
+                    status,
+                    post_id,
+                ),
             )
 
-        flash("Article updated successfully!", "success")
+        flash(
+            "Draft updated!" if status == "draft" else "Article updated successfully!",
+            "success",
+        )
         return redirect(url_for("admin"))
 
     return render_template("post_form.html", post=post)
@@ -812,6 +971,12 @@ def not_found(error):
 @app.errorhandler(400)
 def bad_request(error):
     return render_template("404.html", message="Invalid request."), 400
+
+
+@app.errorhandler(413)
+def file_too_large(error):
+    flash("Uploaded image must be 5 MB or smaller.", "error")
+    return redirect(request.referrer or url_for("admin"))
 
 
 init_db()

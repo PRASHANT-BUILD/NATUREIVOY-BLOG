@@ -10,7 +10,7 @@
         <div>
             <p class="eyebrow">CONTROL PANEL</p>
             <h1>Dashboard</h1>
-            <p>Manage your published articles and visitor messages.</p>
+            <p>Manage your articles, drafts, and visitor messages.</p>
         </div>
 
         <div class="admin-actions">
@@ -33,6 +33,14 @@
             <strong>{{ posts|length }}</strong>
         </div>
         <div class="stat-card">
+            <span>Published</span>
+            <strong>{{ published_count }}</strong>
+        </div>
+        <div class="stat-card">
+            <span>Drafts</span>
+            <strong>{{ draft_count }}</strong>
+        </div>
+        <div class="stat-card">
             <span>Messages</span>
             <strong>{{ messages|length }}</strong>
         </div>
@@ -45,6 +53,7 @@
                 <tr>
                     <th>Article</th>
                     <th>Category</th>
+                    <th>Status</th>
                     <th>Featured</th>
                     <th>Actions</th>
                 </tr>
@@ -59,6 +68,14 @@
                     </td>
 
                     <td>{{ post.category }}</td>
+
+                    <td>
+                        {% if post.status == 'draft' %}
+                            <strong>Draft</strong>
+                        {% else %}
+                            <span class="muted-small">Published</span>
+                        {% endif %}
+                    </td>
 
                     <td>
                         {% if post.featured %}

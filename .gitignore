@@ -1,7 +1,38 @@
-venv/
-__pycache__/
-*.pyc
+# Environment & secrets
 .env
-blog.db
-instance/
+.env.*
+!.env.example
+
+# Python & Flask
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
 .pytest_cache/
+.ruff_cache/
+instance/
+.webassets-cache
+
+# Virtual environments
+venv/
+.venv/
+env/
+.env/
+
+# SQLite database
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# User-uploaded media
+static/uploads/*
+!static/uploads/.gitkeep
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -24,6 +24,10 @@
             <span>{{ post.created_at[:10] }}</span>
             <span>•</span>
             <span>{{ reading_time_minutes(post.content) }} min read</span>
+            {% if post.status != 'published' %}
+            <span>•</span>
+            <strong>DRAFT PREVIEW</strong>
+            {% endif %}
         </div>
 
     </div>
@@ -33,11 +37,7 @@
     {% endif %}
 
     <div class="article-body">
-        {% for paragraph in post.content.split('\n') %}
-            {% if paragraph.strip() %}
-                <p>{{ paragraph }}</p>
-            {% endif %}
-        {% endfor %}
+        {{ render_markdown(post.content) }}
     </div>
 
     <div class="article-bottom">
