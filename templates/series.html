@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 
-{% block title %}{{ series_name }} | NATUREIVOY BLOG{% endblock %}
+{% block title %}{{ series_name }} | NATUREIVOY BLOGS{% endblock %}
 
-{% block description %}Curated reading collection: {{ series_name }} on NATUREIVOY BLOG.{% endblock %}
+{% block description %}Curated reading collection: {{ series_name }} on NATUREIVOY BLOGS.{% endblock %}
 
 {% block content %}
 
@@ -12,7 +12,7 @@
         <h1>{{ series_name }}</h1>
         <p class="page-subtitle">
             {% if using_fallback %}
-            Handpicked reading highlights across NATUREIVOY BLOG. Set a post's Series field to <strong>{{ series_name }}</strong> in the editor to curate custom editions.
+            Handpicked reading highlights across NATUREIVOY BLOGS. Set a post's Series field to <strong>{{ series_name }}</strong> in the editor to curate custom editions.
             {% else %}
             A curated sequence of articles in the <strong>{{ series_name }}</strong> series.
             {% endif %}

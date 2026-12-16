@@ -5,18 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>{% block title %}NATUREIVOY BLOG | Ideas That Inspire{% endblock %}</title>
+    <title>{% block title %}NATUREIVOY BLOGS | Ideas That Inspire{% endblock %}</title>
 
-    <meta name="description" content="{% block description %}NATUREIVOY BLOG - Explore news, technology, education, science, lifestyle, and more.{% endblock %}">
-    <meta property="og:site_name" content="NATUREIVOY BLOG">
+    <meta name="description" content="{% block description %}NATUREIVOY BLOGS - Explore news, technology, education, science, lifestyle, and more.{% endblock %}">
+    <meta property="og:site_name" content="NATUREIVOY BLOGS">
     <meta property="og:type" content="{% block og_type %}website{% endblock %}">
-    <meta property="og:title" content="{% block og_title %}NATUREIVOY BLOG | Ideas That Inspire{% endblock %}">
-    <meta property="og:description" content="{% block og_description %}NATUREIVOY BLOG - Explore news, technology, education, science, lifestyle, and more.{% endblock %}">
+    <meta property="og:title" content="{% block og_title %}NATUREIVOY BLOGS | Ideas That Inspire{% endblock %}">
+    <meta property="og:description" content="{% block og_description %}NATUREIVOY BLOGS - Explore news, technology, education, science, lifestyle, and more.{% endblock %}">
     <meta property="og:url" content="{% block og_url %}{{ request.url }}{% endblock %}">
     {% block og_image %}{% endblock %}
     <meta name="twitter:card" content="{% block twitter_card %}summary{% endblock %}">
     <meta name="theme-color" content="#ffffff">
-    <link rel="alternate" type="application/rss+xml" title="NATUREIVOY BLOG RSS Feed" href="{{ url_for('rss_feed') }}">
+    <link rel="alternate" type="application/rss+xml" title="NATUREIVOY BLOGS RSS Feed" href="{{ url_for('rss_feed') }}">
 
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <script src="{{ url_for('static', filename='js/main.js') }}" defer></script>
@@ -31,7 +31,7 @@
 
         <a href="{{ url_for('index') }}" class="logo">
             NATUREIVOY<span>.</span>
-            <small>BLOG</small>
+            <small>BLOGS</small>
         </a>
 
         <button class="menu-toggle icon-swap-btn" id="menuToggle" aria-label="Toggle navigation" aria-expanded="false">
@@ -98,7 +98,7 @@
     <div class="footer-inner">
         <div class="footer-brand">
             <a href="{{ url_for('index') }}" class="footer-logo">
-                NATUREIVOY BLOG
+                NATUREIVOY BLOGS
             </a>
             <p>Ideas, knowledge and inspiration for everyone.</p>
 
@@ -132,7 +132,7 @@
     </div>
 
     <div class="copyright">
-        © {{ 2026 }} NATUREIVOY BLOG. All rights reserved. Version {{ app_version }}
+        © {{ 2026 }} NATUREIVOY BLOGS. All rights reserved.
     </div>
 </footer>
 

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}NATUREIVOY BLOG | Explore. Learn. Grow.{% endblock %}
+{% block title %}NATUREIVOY BLOGS | Explore. Learn. Grow.{% endblock %}
 
 {% block content %}
 
@@ -13,7 +13,7 @@
     </div>
 
     <div class="hero-inner">
-        <p class="eyebrow">WELCOME TO NATUREIVOY BLOG</p>
+        <p class="eyebrow">WELCOME TO NATUREIVOY BLOGS</p>
         <h1 class="text-reveal" data-text-reveal>
             <span class="text-reveal-line"><span>Explore ideas.</span></span>
             <span class="text-reveal-line"><span>Discover something new.</span></span>
@@ -23,12 +23,14 @@
             inspiration and everything in between.
         </p>
 
-        <a href="#latest" class="btn btn-dark text-swap-btn" data-hover-label="Browse Feed ↗">
-            <span class="text-swap-inner">
-                <span>Explore Articles ↗</span>
-                <span aria-hidden="true">Browse Feed ↗</span>
-            </span>
-        </a>
+        <div class="hero-cta-row">
+            <a href="#latest" class="btn btn-dark text-swap-btn" data-hover-label="Browse Feed ↗">
+                <span class="text-swap-inner">
+                    <span>Explore Articles ↗</span>
+                    <span aria-hidden="true">Browse Feed ↗</span>
+                </span>
+            </a>
+        </div>
     </div>
 </section>
 
@@ -91,7 +93,7 @@
                 </a>
                 <button
                     type="button"
-                    class="like-btn {% if featured.id in liked_post_ids %}is-liked{% endif %}"
+                    class="like-btn like-btn-3d {% if featured.id in liked_post_ids %}is-liked{% endif %}"
                     data-like-btn
                     data-post-id="{{ featured.id }}"
                     aria-pressed="{{ 'true' if featured.id in liked_post_ids else 'false' }}"
@@ -188,7 +190,7 @@
                     </a>
                     <button
                         type="button"
-                        class="like-btn {% if post.id in liked_post_ids %}is-liked{% endif %}"
+                        class="like-btn like-btn-3d {% if post.id in liked_post_ids %}is-liked{% endif %}"
                         data-like-btn
                         data-post-id="{{ post.id }}"
                         aria-pressed="{{ 'true' if post.id in liked_post_ids else 'false' }}"

@@ -76,11 +76,11 @@ button {
 
 .logo small {
     display: block;
-    font-size: 9px;
-    letter-spacing: 5px;
-    color: var(--gray);
-    font-weight: 600;
-    margin-top: -8px;
+    font-size: 11.5px;
+    letter-spacing: 3.5px;
+    color: var(--black);
+    font-weight: 800;
+    margin-top: -4px;
 }
 
 .main-nav {
@@ -413,6 +413,70 @@ button {
     margin-bottom: 30px;
 }
 
+.hero-cta-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 20px;
+}
+
+.avatar-group {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 12px 5px 6px;
+    background: rgba(255, 255, 255, .82);
+    border: 1px solid var(--light-gray);
+}
+
+.avatar-chip {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--black);
+    color: #fff;
+    border: 2px solid #fff;
+    font-size: 10px;
+    font-weight: 800;
+    display: inline-grid;
+    place-items: center;
+    margin-left: -8px;
+    transition: transform .3s cubic-bezier(.34, 1.56, .64, 1), background .2s ease, box-shadow .25s ease;
+}
+
+.avatar-chip:first-child {
+    margin-left: 0;
+    background: var(--accent);
+}
+
+.avatar-chip:last-of-type {
+    background: var(--gray);
+}
+
+.avatar-group:hover .avatar-chip {
+    transform: translateY(-3px);
+}
+
+.avatar-group:hover .avatar-chip:nth-child(1) {
+    transform: translate(-4px, -4px) scale(1.06);
+    box-shadow: 0 6px 14px rgba(7, 134, 115, .25);
+}
+
+.avatar-group:hover .avatar-chip:nth-child(2) {
+    transform: translate(0, -5px) scale(1.06);
+}
+
+.avatar-group:hover .avatar-chip:nth-child(3) {
+    transform: translate(4px, -4px) scale(1.06);
+}
+
+.avatar-label {
+    margin-left: 10px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--gray);
+}
+
 .btn {
     display: inline-flex;
     justify-content: center;
@@ -517,13 +581,19 @@ button {
     opacity: 0;
     transform: scale(.75);
     pointer-events: none;
-    transition: opacity .22s ease, transform .25s cubic-bezier(.22, 1, .36, 1), color .2s ease;
+    transition: opacity .24s ease, transform .28s cubic-bezier(.22, 1, .36, 1), color .2s ease, filter .24s ease;
 }
 
 .input-clear-btn.is-visible {
     opacity: 1;
     transform: scale(1);
     pointer-events: auto;
+}
+
+.input-clear-btn.is-dissolving {
+    opacity: 0;
+    transform: scale(1.45) rotate(45deg);
+    filter: blur(4px);
 }
 
 .input-clear-btn:hover {
@@ -718,7 +788,22 @@ button {
     align-items: center;
     gap: 5px;
     color: var(--gray);
-    transition: border-color .2s ease, color .2s ease, background .2s ease;
+    transition: transform .24s cubic-bezier(.22, 1, .36, 1), box-shadow .24s ease, border-color .2s ease, color .2s ease, background .2s ease;
+}
+
+.like-btn-3d {
+    transform-style: preserve-3d;
+    box-shadow: 0 3px 0 var(--light-gray), 0 5px 12px rgba(12, 35, 60, .06);
+}
+
+.like-btn-3d:hover {
+    transform: translateY(-2px) rotateX(8deg);
+    box-shadow: 0 5px 0 var(--light-gray), 0 8px 16px rgba(12, 35, 60, .1);
+}
+
+.like-btn-3d.is-pressed-3d {
+    transform: translateY(2px) scale(.96);
+    box-shadow: 0 1px 0 var(--light-gray);
 }
 
 .like-btn:hover {
@@ -730,6 +815,10 @@ button {
     border-color: var(--heart);
     background: #fff5f5;
     color: var(--heart);
+}
+
+.like-btn-3d.is-liked {
+    box-shadow: 0 3px 0 rgba(214, 41, 53, .38), 0 7px 16px rgba(214, 41, 53, .16);
 }
 
 .like-btn.is-liked .like-icon {
@@ -930,6 +1019,7 @@ button {
     position: relative;
     width: min(360px, 100%);
     height: 175px;
+    perspective: 900px;
 }
 
 .stack-layer {
@@ -957,6 +1047,7 @@ button {
     display: flex;
     flex-direction: column;
     justify-content: center;
+    transform-style: preserve-3d;
 }
 
 .stack-top h4 {

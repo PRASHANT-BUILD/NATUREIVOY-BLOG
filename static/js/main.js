@@ -5,6 +5,7 @@ const categoryDropdownBtn = document.getElementById("categoryDropdownBtn");
 const cookieBanner = document.getElementById("cookieBanner");
 const acceptAllCookies = document.getElementById("acceptAllCookies");
 const essentialOnlyCookies = document.getElementById("essentialOnlyCookies");
+const searchForm = document.getElementById("searchForm");
 const searchInput = document.getElementById("searchInput");
 const searchClearBtn = document.getElementById("searchClearBtn");
 const confettiCanvas = document.getElementById("confettiCanvas");
@@ -15,7 +16,10 @@ const articleToc = document.getElementById("articleToc");
 const articleTocList = document.getElementById("articleTocList");
 const copyLinkBtn = document.getElementById("copyLinkBtn");
 const sharePostBtn = document.getElementById("sharePostBtn");
+const avatarGroup = document.querySelector(".avatar-group");
+const cardStack = document.querySelector(".card-stack");
 const COOKIE_STORAGE_KEY = "natureivoy_cookie_consent";
+const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const getCsrfToken = () => {
     const meta = document.querySelector('meta[name="csrf-token"]');
@@ -24,6 +28,18 @@ const getCsrfToken = () => {
     }
     const input = document.querySelector('input[name="_csrf_token"]');
     return input ? input.value : "";
+};
+
+const shakeElement = (el) => {
+    if (!el || !el.classList || prefersReducedMotion) {
+        return;
+    }
+    el.classList.remove("input-error-shake");
+    void el.offsetWidth;
+    el.classList.add("input-error-shake");
+    window.setTimeout(() => {
+        el.classList.remove("input-error-shake");
+    }, 420);
 };
 
 if (menuToggle && mainNav) {
@@ -82,6 +98,7 @@ const syncSearchClear = () => {
     if (!searchInput || !searchClearBtn) {
         return;
     }
+    searchClearBtn.classList.remove("is-dissolving");
     searchClearBtn.classList.toggle("is-visible", searchInput.value.trim().length > 0);
 };
 
@@ -89,9 +106,31 @@ if (searchInput && searchClearBtn) {
     syncSearchClear();
     searchInput.addEventListener("input", syncSearchClear);
     searchClearBtn.addEventListener("click", () => {
-        searchInput.value = "";
-        syncSearchClear();
-        searchInput.focus();
+        if (!searchInput.value) {
+            return;
+        }
+        if (prefersReducedMotion) {
+            searchInput.value = "";
+            syncSearchClear();
+            searchInput.focus();
+            return;
+        }
+        searchClearBtn.classList.add("is-dissolving");
+        window.setTimeout(() => {
+            searchInput.value = "";
+            syncSearchClear();
+            searchInput.focus();
+        }, 220);
+    });
+}
+
+if (searchForm && searchInput) {
+    searchForm.addEventListener("submit", (event) => {
+        if (!searchInput.value.trim()) {
+            event.preventDefault();
+            shakeElement(searchForm);
+            searchInput.focus();
+        }
     });
 }
 
@@ -217,7 +256,7 @@ if (postCountEl) {
     }
 }
 
-if ("IntersectionObserver" in window) {
+if ("IntersectionObserver" in window && !prefersReducedMotion) {
     const revealObserver = new IntersectionObserver(
         (entries, obs) => {
             entries.forEach((entry, index) => {
@@ -241,24 +280,65 @@ if ("IntersectionObserver" in window) {
     });
 }
 
-document.querySelectorAll("[data-tilt]").forEach((card) => {
-    const maxTilt = 6;
-    card.addEventListener("mousemove", (event) => {
-        const rect = card.getBoundingClientRect();
-        const relX = (event.clientX - rect.left) / rect.width - 0.5;
-        const relY = (event.clientY - rect.top) / rect.height - 0.5;
-        const rotateY = (relX * maxTilt * 2).toFixed(2);
-        const rotateX = (-relY * maxTilt * 2).toFixed(2);
-        card.style.transform = `rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
+if (!prefersReducedMotion) {
+    document.querySelectorAll("[data-tilt]").forEach((card) => {
+        const maxTilt = 6;
+        card.addEventListener("mousemove", (event) => {
+            const rect = card.getBoundingClientRect();
+            const relX = (event.clientX - rect.left) / rect.width - 0.5;
+            const relY = (event.clientY - rect.top) / rect.height - 0.5;
+            const rotateY = (relX * maxTilt * 2).toFixed(2);
+            const rotateX = (-relY * maxTilt * 2).toFixed(2);
+            card.style.transform = `rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
+        });
+
+        card.addEventListener("mouseleave", () => {
+            card.style.transform = "";
+        });
     });
 
-    card.addEventListener("mouseleave", () => {
-        card.style.transform = "";
-    });
-});
+    if (avatarGroup) {
+        const chips = Array.from(avatarGroup.querySelectorAll(".avatar-chip"));
+        avatarGroup.addEventListener("mousemove", (event) => {
+            const rect = avatarGroup.getBoundingClientRect();
+            const relX = (event.clientX - rect.left) / rect.width - 0.5;
+            chips.forEach((chip, idx) => {
+                const spread = (idx - (chips.length - 1) / 2) * 5;
+                const shiftX = (relX * 8 + spread).toFixed(1);
+                chip.style.transform = `translate3d(${shiftX}px, -4px, 0) scale(1.06)`;
+            });
+        });
+        avatarGroup.addEventListener("mouseleave", () => {
+            chips.forEach((chip) => {
+                chip.style.transform = "";
+            });
+        });
+    }
+
+    if (cardStack) {
+        const stackTop = cardStack.querySelector(".stack-top");
+        cardStack.addEventListener("mousemove", (event) => {
+            const rect = cardStack.getBoundingClientRect();
+            const relX = (event.clientX - rect.left) / rect.width - 0.5;
+            const relY = (event.clientY - rect.top) / rect.height - 0.5;
+            if (stackTop) {
+                const moveX = (-6 + relX * 12).toFixed(1);
+                const moveY = (-6 + relY * 9).toFixed(1);
+                const rotY = (relX * 7).toFixed(1);
+                const rotX = (-relY * 5).toFixed(1);
+                stackTop.style.transform = `translate3d(${moveX}px, ${moveY}px, 16px) rotateX(${rotX}deg) rotateY(${rotY}deg)`;
+            }
+        });
+        cardStack.addEventListener("mouseleave", () => {
+            if (stackTop) {
+                stackTop.style.transform = "";
+            }
+        });
+    }
+}
 
 const triggerConfetti = (originX, originY) => {
-    if (!confettiCanvas) {
+    if (!confettiCanvas || prefersReducedMotion) {
         return;
     }
     const ctx = confettiCanvas.getContext("2d");
@@ -268,7 +348,7 @@ const triggerConfetti = (originX, originY) => {
     confettiCanvas.width = window.innerWidth;
     confettiCanvas.height = window.innerHeight;
 
-    const colors = ["#171717", "#b38a54", "#d9b37c", "#777777", "#236b35"];
+    const colors = ["#0c233c", "#078673", "#d62935", "#ece1db", "#4b6178"];
     const pieces = Array.from({ length: 28 }, (_, i) => {
         const angle = (Math.PI * 2 * i) / 28 + Math.random() * 0.25;
         const speed = 3 + Math.random() * 6;
@@ -321,6 +401,18 @@ const triggerConfetti = (originX, originY) => {
 };
 
 document.querySelectorAll("[data-like-btn]").forEach((btn) => {
+    btn.classList.add("like-btn-3d");
+
+    btn.addEventListener("pointerdown", () => {
+        btn.classList.add("is-pressed-3d");
+    });
+
+    ["pointerup", "pointerleave", "pointercancel"].forEach((evtName) => {
+        btn.addEventListener(evtName, () => {
+            btn.classList.remove("is-pressed-3d");
+        });
+    });
+
     btn.addEventListener("click", async () => {
         const postId = btn.dataset.postId;
         const iconEl = btn.querySelector(".like-icon");
@@ -504,12 +596,7 @@ document.querySelectorAll("form").forEach((form) => {
     form.addEventListener("invalid", (event) => {
         const target = event.target;
         if (target && target.classList) {
-            target.classList.remove("input-error-shake");
-            void target.offsetWidth;
-            target.classList.add("input-error-shake");
-            window.setTimeout(() => {
-                target.classList.remove("input-error-shake");
-            }, 420);
+            shakeElement(target);
         }
     }, true);
 });
