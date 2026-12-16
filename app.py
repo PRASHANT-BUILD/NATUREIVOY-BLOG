@@ -16,6 +16,7 @@ from flask import (
     Response,
     abort,
     flash,
+    jsonify,
     redirect,
     render_template,
     request,
@@ -27,7 +28,7 @@ from werkzeug.utils import secure_filename
 
 load_dotenv()
 
-APP_VERSION = "1.5.0"
+APP_VERSION = "1.6.0"
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 DATABASE = os.path.join(BASE_DIR, "blog.db")
 UPLOAD_FOLDER = os.path.join(BASE_DIR, "static", "uploads")
@@ -115,7 +116,7 @@ def render_markdown(text):
             heading_match = re.match(r"^(#{1,3})\s+(.*)$", single)
             if heading_match:
                 level = len(heading_match.group(1))
-                tag = f"h{level + 1}"  # h1->h2, h2->h3, h3->h4 inside article body
+                tag = f"h{level + 1}"
                 inner = _format_inline_markdown(html.escape(heading_match.group(2)))
                 out.append(f"<{tag}>{inner}</{tag}>")
                 continue
@@ -262,6 +263,7 @@ def init_db():
                 author TEXT DEFAULT 'NATUREIVOY',
                 featured INTEGER DEFAULT 0,
                 status TEXT DEFAULT 'published',
+                likes INTEGER DEFAULT 0,
                 created_at TEXT NOT NULL
             )
             """
@@ -273,6 +275,9 @@ def init_db():
         if "status" not in post_cols:
             db.execute("ALTER TABLE posts ADD COLUMN status TEXT DEFAULT 'published'")
             db.execute("UPDATE posts SET status = 'published' WHERE status IS NULL")
+        if "likes" not in post_cols:
+            db.execute("ALTER TABLE posts ADD COLUMN likes INTEGER DEFAULT 0")
+            db.execute("UPDATE posts SET likes = 0 WHERE likes IS NULL")
 
         db.execute(
             """
@@ -312,6 +317,7 @@ def init_db():
                     "https://images.unsplash.com/photo-1677442136019-21780ecad995",
                     1,
                     "published",
+                    0,
                 ),
                 (
                     "The Power of Continuous Learning",
@@ -326,6 +332,7 @@ def init_db():
                     "https://images.unsplash.com/photo-1455390582262-044cdead277a",
                     0,
                     "published",
+                    0,
                 ),
                 (
                     "Weekly Dispatch: Building Calm, Resilient Software",
@@ -340,6 +347,7 @@ def init_db():
                     "https://images.unsplash.com/photo-1504711434969-e33886168f5c",
                     0,
                     "published",
+                    0,
                 ),
             ]
 
@@ -348,8 +356,8 @@ def init_db():
                     """
                     INSERT INTO posts
                     (title, slug, excerpt, content, category,
-                     image_url, featured, status, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     image_url, featured, status, likes, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (*post, datetime.now(timezone.utc).isoformat()),
                 )
@@ -385,7 +393,10 @@ app.jinja_env.globals["render_markdown"] = render_markdown
 @app.before_request
 def protect_forms():
     if request.method == "POST":
-        token = request.form.get("_csrf_token")
+        token = (
+            request.form.get("_csrf_token")
+            or request.headers.get("X-CSRF-Token")
+        )
         expected = session.get("_csrf_token")
 
         if not token or not expected or not secrets.compare_digest(
@@ -459,6 +470,7 @@ def index():
         page=current_page,
         total_pages=total_pages,
         total_posts=total_posts,
+        liked_post_ids=session.get("liked_posts", []),
     )
 
 
@@ -504,6 +516,7 @@ def category_page(category_slug):
         page=current_page,
         total_pages=total_pages,
         total_posts=total_posts,
+        liked_post_ids=session.get("liked_posts", []),
     )
 
 
@@ -529,7 +542,50 @@ def post_detail(slug):
             (post["category"], post["id"]),
         ).fetchall()
 
-    return render_template("post.html", post=post, related=related)
+    return render_template(
+        "post.html",
+        post=post,
+        related=related,
+        liked_post_ids=session.get("liked_posts", []),
+    )
+
+
+@app.route("/api/posts/<int:post_id>/like", methods=["POST"])
+def toggle_post_like(post_id):
+    payload = request.get_json(silent=True) or {}
+    action = payload.get("action", "toggle")
+
+    liked_ids = set(session.get("liked_posts", []))
+    already_liked = post_id in liked_ids
+
+    with get_db() as db:
+        post = db.execute(
+            "SELECT id, likes, status FROM posts WHERE id = ?", (post_id,)
+        ).fetchone()
+
+        if not post:
+            abort(404)
+
+        if post["status"] != "published" and not session.get("admin"):
+            abort(404)
+
+        current_likes = int(post["likes"] or 0)
+
+        if action == "unlike" or (action == "toggle" and already_liked):
+            next_likes = max(0, current_likes - 1)
+            liked_ids.discard(post_id)
+            now_liked = False
+        else:
+            next_likes = current_likes + 1
+            liked_ids.add(post_id)
+            now_liked = True
+
+        db.execute(
+            "UPDATE posts SET likes = ? WHERE id = ?", (next_likes, post_id)
+        )
+
+    session["liked_posts"] = sorted(liked_ids)
+    return jsonify({"post_id": post_id, "likes": next_likes, "liked": now_liked})
 
 
 @app.route("/robots.txt")
@@ -871,8 +927,8 @@ def new_post():
                 """
                 INSERT INTO posts
                 (title, slug, excerpt, content, category,
-                 image_url, featured, status, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 image_url, featured, status, likes, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
                 """,
                 (
                     title,

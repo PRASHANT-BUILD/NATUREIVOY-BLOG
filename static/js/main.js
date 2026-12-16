@@ -8,7 +8,23 @@ const essentialOnlyCookies = document.getElementById("essentialOnlyCookies");
 const searchInput = document.getElementById("searchInput");
 const searchClearBtn = document.getElementById("searchClearBtn");
 const confettiCanvas = document.getElementById("confettiCanvas");
+const toastStack = document.querySelector(".toast-stack");
+const readingProgressBar = document.getElementById("readingProgressBar");
+const articleBody = document.getElementById("articleBody");
+const articleToc = document.getElementById("articleToc");
+const articleTocList = document.getElementById("articleTocList");
+const copyLinkBtn = document.getElementById("copyLinkBtn");
+const sharePostBtn = document.getElementById("sharePostBtn");
 const COOKIE_STORAGE_KEY = "natureivoy_cookie_consent";
+
+const getCsrfToken = () => {
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    if (meta && meta.content) {
+        return meta.content;
+    }
+    const input = document.querySelector('input[name="_csrf_token"]');
+    return input ? input.value : "";
+};
 
 if (menuToggle && mainNav) {
     menuToggle.addEventListener("click", () => {
@@ -91,7 +107,10 @@ const closeToast = (toastEl) => {
     }, 340);
 };
 
-document.querySelectorAll("[data-toast]").forEach((toastEl) => {
+const bindToastLifecycle = (toastEl) => {
+    if (!toastEl) {
+        return;
+    }
     requestAnimationFrame(() => {
         toastEl.classList.add("is-open");
     });
@@ -104,6 +123,43 @@ document.querySelectorAll("[data-toast]").forEach((toastEl) => {
     window.setTimeout(() => {
         closeToast(toastEl);
     }, 4500);
+};
+
+const showToast = (message, kind = "success") => {
+    if (!toastStack) {
+        return;
+    }
+    const toastEl = document.createElement("div");
+    toastEl.className = `flash ${kind} toast-item`;
+    toastEl.setAttribute("role", "status");
+    toastEl.setAttribute("data-toast", "");
+
+    if (kind === "success") {
+        const check = document.createElement("span");
+        check.className = "success-check";
+        check.setAttribute("aria-hidden", "true");
+        check.textContent = "✓";
+        toastEl.appendChild(check);
+    }
+
+    const msgSpan = document.createElement("span");
+    msgSpan.className = "toast-message";
+    msgSpan.textContent = message;
+    toastEl.appendChild(msgSpan);
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "toast-close";
+    closeBtn.setAttribute("aria-label", "Dismiss notification");
+    closeBtn.textContent = "×";
+    toastEl.appendChild(closeBtn);
+
+    toastStack.appendChild(toastEl);
+    bindToastLifecycle(toastEl);
+};
+
+document.querySelectorAll("[data-toast]").forEach((toastEl) => {
+    bindToastLifecycle(toastEl);
 });
 
 document.querySelectorAll("[data-text-reveal]").forEach((el) => {
@@ -265,31 +321,184 @@ const triggerConfetti = (originX, originY) => {
 };
 
 document.querySelectorAll("[data-like-btn]").forEach((btn) => {
-    btn.addEventListener("click", (event) => {
-        const isLiked = btn.classList.toggle("is-liked");
-        btn.setAttribute("aria-pressed", String(isLiked));
-
+    btn.addEventListener("click", async () => {
+        const postId = btn.dataset.postId;
         const iconEl = btn.querySelector(".like-icon");
         const countEl = btn.querySelector("[data-like-count]");
-        let currentCount = Number(countEl ? countEl.textContent : "0") || 0;
+        const wasLiked = btn.classList.contains("is-liked");
+        const prevCount = Number(countEl ? countEl.textContent : "0") || 0;
 
-        if (isLiked) {
-            currentCount += 1;
-            if (iconEl) {
-                iconEl.textContent = "♥";
-            }
+        const nextLiked = !wasLiked;
+        const optimisticCount = nextLiked ? prevCount + 1 : Math.max(0, prevCount - 1);
+
+        btn.classList.toggle("is-liked", nextLiked);
+        btn.setAttribute("aria-pressed", String(nextLiked));
+        if (iconEl) {
+            iconEl.textContent = nextLiked ? "♥" : "♡";
+        }
+        popNumber(countEl, optimisticCount);
+
+        if (nextLiked) {
             const rect = btn.getBoundingClientRect();
             triggerConfetti(rect.left + rect.width / 2, rect.top + rect.height / 2);
-        } else {
-            currentCount = Math.max(0, currentCount - 1);
+        }
+
+        if (!postId) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`/api/posts/${encodeURIComponent(postId)}/like`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-CSRF-Token": getCsrfToken(),
+                },
+                body: JSON.stringify({ action: "toggle" }),
+            });
+
+            if (!response.ok) {
+                throw new Error("Like request failed");
+            }
+
+            const data = await response.json();
+            const confirmedLiked = Boolean(data.liked);
+            const confirmedLikes = Number(data.likes);
+
+            btn.classList.toggle("is-liked", confirmedLiked);
+            btn.setAttribute("aria-pressed", String(confirmedLiked));
             if (iconEl) {
-                iconEl.textContent = "♡";
+                iconEl.textContent = confirmedLiked ? "♥" : "♡";
+            }
+            if (!Number.isNaN(confirmedLikes) && countEl) {
+                countEl.textContent = String(confirmedLikes);
+            }
+        } catch (err) {
+            btn.classList.toggle("is-liked", wasLiked);
+            btn.setAttribute("aria-pressed", String(wasLiked));
+            if (iconEl) {
+                iconEl.textContent = wasLiked ? "♥" : "♡";
+            }
+            if (countEl) {
+                countEl.textContent = String(prevCount);
+            }
+            showToast("Could not update like right now.", "error");
+        }
+    });
+});
+
+if (readingProgressBar && articleBody) {
+    const updateReadingProgress = () => {
+        const rect = articleBody.getBoundingClientRect();
+        const docScrollTop = window.scrollY || window.pageYOffset || 0;
+        const bodyTop = rect.top + docScrollTop;
+        const bodyHeight = articleBody.offsetHeight;
+        const viewportHeight = window.innerHeight || 1;
+        const scrollableDistance = Math.max(1, bodyHeight - viewportHeight * 0.45);
+        const progress = Math.min(100, Math.max(0, ((docScrollTop - bodyTop + 120) / scrollableDistance) * 100));
+        readingProgressBar.style.width = `${progress.toFixed(1)}%`;
+    };
+
+    window.addEventListener("scroll", updateReadingProgress, { passive: true });
+    window.addEventListener("resize", updateReadingProgress);
+    updateReadingProgress();
+}
+
+if (articleBody && articleToc && articleTocList) {
+    const headings = Array.from(articleBody.querySelectorAll("h3, h4"));
+    if (headings.length >= 2) {
+        const seenSlugs = new Map();
+        headings.forEach((heading, idx) => {
+            const rawText = (heading.textContent || "").trim();
+            const baseId = rawText
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, "-")
+                .replace(/^-+|-+$/g, "") || `section-${idx + 1}`;
+            const count = seenSlugs.get(baseId) || 0;
+            seenSlugs.set(baseId, count + 1);
+            const headingId = count > 0 ? `${baseId}-${count + 1}` : baseId;
+            heading.id = headingId;
+
+            const li = document.createElement("li");
+            if (heading.tagName === "H4") {
+                li.classList.add("toc-subitem");
+            }
+
+            const link = document.createElement("a");
+            link.href = `#${headingId}`;
+            link.textContent = rawText;
+
+            li.appendChild(link);
+            articleTocList.appendChild(li);
+        });
+        articleToc.hidden = false;
+    }
+}
+
+const copyTextToClipboard = async (text) => {
+    if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+    }
+    const helper = document.createElement("textarea");
+    helper.value = text;
+    helper.setAttribute("readonly", "");
+    helper.style.position = "fixed";
+    helper.style.opacity = "0";
+    document.body.appendChild(helper);
+    helper.select();
+    const ok = document.execCommand("copy");
+    helper.remove();
+    return ok;
+};
+
+if (copyLinkBtn) {
+    copyLinkBtn.addEventListener("click", async () => {
+        const targetUrl = copyLinkBtn.dataset.shareUrl || window.location.href;
+        try {
+            const copied = await copyTextToClipboard(targetUrl);
+            if (copied) {
+                showToast("Article link copied to clipboard.", "success");
+            } else {
+                showToast("Unable to copy link automatically.", "error");
+            }
+        } catch (err) {
+            showToast("Unable to copy link automatically.", "error");
+        }
+    });
+}
+
+if (sharePostBtn) {
+    sharePostBtn.addEventListener("click", async () => {
+        const shareUrl = sharePostBtn.dataset.shareUrl || window.location.href;
+        const shareTitle = sharePostBtn.dataset.shareTitle || document.title;
+        const shareText = sharePostBtn.dataset.shareText || "";
+
+        if (navigator.share) {
+            try {
+                await navigator.share({
+                    title: shareTitle,
+                    text: shareText,
+                    url: shareUrl,
+                });
+                return;
+            } catch (err) {
+                if (err && err.name === "AbortError") {
+                    return;
+                }
             }
         }
 
-        popNumber(countEl, currentCount);
+        try {
+            const copied = await copyTextToClipboard(shareUrl);
+            if (copied) {
+                showToast("Share URL copied to clipboard.", "success");
+            }
+        } catch (err) {
+            showToast("Unable to share link.", "error");
+        }
     });
-});
+}
 
 document.querySelectorAll("form").forEach((form) => {
     form.addEventListener("invalid", (event) => {

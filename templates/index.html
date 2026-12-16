@@ -73,9 +73,16 @@
                     <span>Read Full Article</span>
                     <span class="learn-more-arrow" aria-hidden="true">↗</span>
                 </a>
-                <button type="button" class="like-btn" data-like-btn aria-pressed="false" aria-label="Like featured article">
-                    <span class="like-icon" aria-hidden="true">♡</span>
-                    <span class="like-count number-pop" data-like-count>1</span>
+                <button
+                    type="button"
+                    class="like-btn {% if featured.id in liked_post_ids %}is-liked{% endif %}"
+                    data-like-btn
+                    data-post-id="{{ featured.id }}"
+                    aria-pressed="{{ 'true' if featured.id in liked_post_ids else 'false' }}"
+                    aria-label="Like featured article"
+                >
+                    <span class="like-icon" aria-hidden="true">{{ '♥' if featured.id in liked_post_ids else '♡' }}</span>
+                    <span class="like-count number-pop" data-like-count>{{ featured.likes or 0 }}</span>
                 </button>
             </div>
         </div>
@@ -154,9 +161,16 @@
                         <span>Read Article</span>
                         <span class="learn-more-arrow" aria-hidden="true">↗</span>
                     </a>
-                    <button type="button" class="like-btn" data-like-btn aria-pressed="false" aria-label="Like {{ post.title }}">
-                        <span class="like-icon" aria-hidden="true">♡</span>
-                        <span class="like-count number-pop" data-like-count>0</span>
+                    <button
+                        type="button"
+                        class="like-btn {% if post.id in liked_post_ids %}is-liked{% endif %}"
+                        data-like-btn
+                        data-post-id="{{ post.id }}"
+                        aria-pressed="{{ 'true' if post.id in liked_post_ids else 'false' }}"
+                        aria-label="Like {{ post.title }}"
+                    >
+                        <span class="like-icon" aria-hidden="true">{{ '♥' if post.id in liked_post_ids else '♡' }}</span>
+                        <span class="like-count number-pop" data-like-count>{{ post.likes or 0 }}</span>
                     </button>
                 </div>
 
@@ -203,7 +217,5 @@
     </div>
 
 </section>
-
-<canvas class="confetti-canvas" id="confettiCanvas" aria-hidden="true"></canvas>
 
 {% endblock %}

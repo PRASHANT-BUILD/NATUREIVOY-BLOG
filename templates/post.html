@@ -6,6 +6,10 @@
 
 {% block content %}
 
+<div class="reading-progress-track" aria-hidden="true">
+    <div class="reading-progress-bar" id="readingProgressBar"></div>
+</div>
+
 <article class="article-container">
 
     <div class="article-header">
@@ -30,13 +34,53 @@
             {% endif %}
         </div>
 
+        <div class="article-toolbar">
+            <button
+                type="button"
+                class="like-btn article-like-btn {% if post.id in liked_post_ids %}is-liked{% endif %}"
+                data-like-btn
+                data-post-id="{{ post.id }}"
+                aria-pressed="{{ 'true' if post.id in liked_post_ids else 'false' }}"
+                aria-label="Like this article"
+            >
+                <span class="like-icon">{{ '♥' if post.id in liked_post_ids else '♡' }}</span>
+                <span data-like-count>{{ post.likes or 0 }}</span>
+            </button>
+
+            <button
+                type="button"
+                class="btn btn-outline toolbar-btn"
+                id="copyLinkBtn"
+                data-share-url="{{ url_for('post_detail', slug=post.slug, _external=True) }}"
+                data-share-title="{{ post.title }}"
+            >
+                Copy Link
+            </button>
+
+            <button
+                type="button"
+                class="btn btn-outline toolbar-btn"
+                id="sharePostBtn"
+                data-share-url="{{ url_for('post_detail', slug=post.slug, _external=True) }}"
+                data-share-title="{{ post.title }}"
+                data-share-text="{{ post.excerpt }}"
+            >
+                Share
+            </button>
+        </div>
+
     </div>
 
     {% if post.image_url %}
     <img src="{{ post.image_url }}" alt="{{ post.title }}" class="article-cover">
     {% endif %}
 
-    <div class="article-body">
+    <nav class="article-toc" id="articleToc" aria-label="Table of contents" hidden>
+        <p class="eyebrow toc-title">ON THIS PAGE</p>
+        <ol class="toc-list" id="articleTocList"></ol>
+    </nav>
+
+    <div class="article-body" id="articleBody">
         {{ render_markdown(post.content) }}
     </div>
 

@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <title>{% block title %}NATUREIVOY BLOG | Ideas That Inspire{% endblock %}</title>
 
@@ -66,9 +67,9 @@
 
 <main>
 
-    {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-            <div class="flash-container toast-stack" id="toastStack">
+    <div class="flash-container toast-stack" id="toastStack">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
                 {% for category, message in messages %}
                     <div class="flash toast-item {{ category }}" data-toast>
                         {% if category == 'success' %}
@@ -78,9 +79,9 @@
                         <button type="button" class="toast-close" aria-label="Close notification">×</button>
                     </div>
                 {% endfor %}
-            </div>
-        {% endif %}
-    {% endwith %}
+            {% endif %}
+        {% endwith %}
+    </div>
 
     {% block content %}{% endblock %}
 
@@ -134,6 +135,8 @@
         </div>
     </div>
 </div>
+
+<canvas class="confetti-canvas" id="confettiCanvas" aria-hidden="true"></canvas>
 
 </body>
 </html>

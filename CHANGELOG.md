@@ -2,6 +2,14 @@
 
 All notable changes to **NATUREIVOY BLOG** are documented in this file.
 
+## [1.6.0] - 2026-12-16
+
+### Added
+- Reading progress bar pinned below the sticky header on article pages (`templates/post.html`, `static/js/main.js`, `static/css/style.css`).
+- Auto-generated Table of Contents (`ON THIS PAGE`) for articles with multiple subheadings (`h3`, `h4`).
+- One-click **Copy Link** and **Share** controls on article pages with client-side toast notifications.
+- Persistent SQLite article likes (`likes` column on `posts` and `POST /api/posts/<int:post_id>/like`) with CSRF token support (`<meta name="csrf-token">` in `templates/base.html` and `X-CSRF-Token` header) across article pages, homepage cards, and category archives.
+
 ## [1.5.0] - 2026-12-16
 
 ### Added
